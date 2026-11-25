@@ -23,15 +23,33 @@ export function generateRecoveryCode(): { display: string; normalized: string } 
 }
 
 function getChallengeSecret(): string {
-  return process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "tellio-challenge";
+  return (
+    process.env["TELLIO_CHALLENGE_SECRET"] ??
+    process.env["SUPABASE_SERVICE_ROLE_KEY"] ??
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ??
+    "tellio-stateless-hmac-challenge"
+  );
 }
 
 export interface HumanChallenge {
+  mode: "turnstile" | "math";
   prompt: string;
   token: string;
+  turnstileSiteKey?: string;
 }
 
 export async function createHumanChallenge(): Promise<HumanChallenge> {
+  const turnstileSiteKey = process.env["VITE_TURNSTILE_SITE_KEY"]?.trim();
+  const turnstileSecret = process.env["TURNSTILE_SECRET_KEY"]?.trim();
+  if (turnstileSiteKey && turnstileSecret) {
+    return {
+      mode: "turnstile",
+      prompt: "Protected by Cloudflare Turnstile",
+      token: "turnstile",
+      turnstileSiteKey,
+    };
+  }
+
   const nums = new Uint8Array(2);
   crypto.getRandomValues(nums);
   const a = 2 + ((nums[0] ?? 3) % 8);
@@ -40,12 +58,35 @@ export async function createHumanChallenge(): Promise<HumanChallenge> {
   const answer = String(a + b);
   const sig = await sha256Hex(`${exp}:${answer}:${getChallengeSecret()}`);
   return {
-    prompt: `Quick check: what is ${a} + ${b}?`,
+    mode: "math",
+    prompt: `Quick spam check: what is ${a} + ${b}?`,
     token: `${exp}.${sig.slice(0, 32)}`,
   };
 }
 
-export async function verifyHumanChallenge(token: string, answer: string): Promise<boolean> {
+export async function verifyHumanChallenge(
+  token: string,
+  answer: string,
+  turnstileResponse?: string,
+): Promise<boolean> {
+  const turnstileSecret = process.env["TURNSTILE_SECRET_KEY"]?.trim();
+  if (turnstileSecret && token === "turnstile") {
+    if (!turnstileResponse) return false;
+    try {
+      const form = new URLSearchParams();
+      form.set("secret", turnstileSecret);
+      form.set("response", turnstileResponse);
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body: form,
+      });
+      const payload = (await res.json()) as { success?: boolean };
+      return Boolean(payload.success);
+    } catch {
+      return false;
+    }
+  }
+
   const parts = token.split(".");
   if (parts.length !== 2) return false;
   const exp = Number(parts[0]);
@@ -55,6 +96,18 @@ export async function verifyHumanChallenge(token: string, answer: string): Promi
   if (!/^\d{1,3}$/.test(cleaned)) return false;
   const expected = await sha256Hex(`${exp}:${cleaned}:${getChallengeSecret()}`);
   return expected.slice(0, 32) === sig;
+}
+
+export async function hashRateLimitBucket(scope: string, rawClientHint: string): Promise<string> {
+  const daySalt = new Date().toISOString().slice(0, 10);
+  const digest = await sha256Hex(`rl:${scope}:${daySalt}:${rawClientHint}:${getChallengeSecret()}`);
+  return `${scope}:${digest.slice(0, 24)}`;
+}
+
+export function extractAnonymousNetworkHint(headers: Headers): string {
+  const cf = headers.get("cf-connecting-ip");
+  const xff = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return cf || xff || "local-client";
 }
 
 export function parseCookieValue(cookieHeader: string | null, name: string): string | null {
@@ -67,6 +120,7 @@ export function parseCookieValue(cookieHeader: string | null, name: string): str
   return null;
 }
 
-export function buildDeviceCookieHeader(token: string): string {
-  return `tellio_device=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`;
+export function buildDeviceCookieHeader(token: string, isSecure = false): string {
+  const secureAttr = isSecure ? "; Secure" : "";
+  return `tellio_device=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secureAttr}`;
 }

@@ -3,10 +3,19 @@
   "short_name": "Tellio",
   "description": "Receive honest messages and feedback on your terms. Private threads, group-style feeds, and real conversations.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#071114",
   "theme_color": "#071114",
+  "categories": ["social", "productivity", "business"],
   "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",

@@ -1,0 +1,403 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
+import type {
+  AccessMode,
+  FeedVisibility,
+  IdentityMode,
+  LinkType,
+  OrgRole,
+  PlanTier,
+  StructuredFormAnswers,
+  StructuredFormField,
+  WorkflowStatus,
+} from "./tellio-rules";
+
+export const authSessionFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      mode: "signup" | "signin" | "demo";
+      email: string;
+      password?: string | undefined;
+      displayName?: string | undefined;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { registerOrSignInAccount } = await import("./tellio-store.server");
+    return registerOrSignInAccount(data);
+  });
+
+export const getViewerFn = createServerFn({ method: "GET", strict: false }).handler(async () => {
+  const req = getRequest();
+  const { getViewerState } = await import("./tellio-store.server");
+  return getViewerState(req.headers);
+});
+
+export const checkHandleFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { handle: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { checkHandleAvailability, resolveActorFromHeaders } = await import(
+      "./tellio-store.server"
+    );
+    const actor = await resolveActorFromHeaders(req.headers);
+    return checkHandleAvailability(data.handle, actor?.userId);
+  });
+
+export const completeOnboardingFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      handle: string;
+      displayName: string;
+      bio: string;
+      ageConfirmed: boolean;
+      linkSlug: string;
+      linkTitle: string;
+      linkPrompt: string;
+      linkType: LinkType;
+      allowedIdentities: IdentityMode[];
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { completeOwnerOnboarding } = await import("./tellio-store.server");
+    return completeOwnerOnboarding(req.headers, data);
+  });
+
+export const getPublicProfileFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { handle: string }) => input)
+  .handler(async ({ data }) => {
+    const { getPublicProfilePageData } = await import("./tellio-store.server");
+    return getPublicProfilePageData(data.handle);
+  });
+
+export const getPublicSenderFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { handle: string; slug: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { getPublicSenderPageData } = await import("./tellio-store.server");
+    return getPublicSenderPageData({
+      handle: data.handle,
+      slug: data.slug,
+      cookieHeader: req.headers.get("cookie"),
+    });
+  });
+
+export const sendRespondentMessageFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      handle: string;
+      slug: string;
+      identityMode: IdentityMode;
+      displayName?: string | undefined;
+      body: string;
+      continuityMode: "continue" | "new";
+      formAnswers?: StructuredFormAnswers | undefined;
+      challengeToken: string;
+      challengeAnswer: string;
+      turnstileResponse?: string | undefined;
+      idempotencyKey: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { submitRespondentMessage } = await import("./tellio-store.server");
+    const { buildDeviceCookieHeader } = await import("./tellio-crypto.server");
+
+    const result = await submitRespondentMessage({
+      headers: req.headers,
+      ...data,
+    });
+
+    if (result.deviceTokenToSet) {
+      const isHttps = req.url.startsWith("https://");
+      setResponseHeader("set-cookie", buildDeviceCookieHeader(result.deviceTokenToSet, isHttps));
+    }
+
+    return {
+      ok: result.ok,
+      threadType: result.threadType,
+      threadState: result.threadState,
+      moderationState: result.moderationState,
+      aliasAssigned: result.aliasAssigned,
+      privateThreadSecret: result.privateThreadSecret,
+      recoveryCodeDisplay: result.recoveryCodeDisplay,
+      continuedExistingThread: result.continuedExistingThread,
+      selfHarmSupport: result.selfHarmSupport,
+    };
+  });
+
+export const getPrivateThreadFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { token: string; lookupBy: "secret" | "recovery" }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { getRespondentPrivateThread } = await import("./tellio-store.server");
+    return getRespondentPrivateThread({
+      headers: req.headers,
+      token: data.token,
+      lookupBy: data.lookupBy,
+    });
+  });
+
+export const replyPrivateThreadFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      token: string;
+      lookupBy: "secret" | "recovery";
+      body: string;
+      idempotencyKey: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { replyAsRespondentInThread } = await import("./tellio-store.server");
+    return replyAsRespondentInThread({
+      headers: req.headers,
+      ...data,
+    });
+  });
+
+export const deleteRespondentMessageFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: { token: string; lookupBy: "secret" | "recovery"; messageId: string }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { deleteRespondentOwnMessage } = await import("./tellio-store.server");
+    return deleteRespondentOwnMessage(data);
+  });
+
+export const getOwnerDashboardFn = createServerFn({ method: "GET", strict: false }).handler(
+  async () => {
+    const req = getRequest();
+    const { getOwnerDashboardData } = await import("./tellio-store.server");
+    return getOwnerDashboardData(req.headers);
+  },
+);
+
+export const saveLinkFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      linkId?: string | undefined;
+      organizationId?: string | null | undefined;
+      slug: string;
+      title: string;
+      prompt: string;
+      type: LinkType;
+      allowedIdentities: IdentityMode[];
+      access: AccessMode;
+      feedVisibility: FeedVisibility;
+      keywordFiltersRaw: string;
+      autoPauseLimit: number;
+      defaultContinuity: "continue" | "new";
+      responderVoice?: string | undefined;
+      formId?: string | null | undefined;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { saveOwnerLink } = await import("./tellio-store.server");
+    return saveOwnerLink(req.headers, data);
+  });
+
+export const setLinkStatusFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { linkId: string; status: "active" | "paused" }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { setLinkStatus } = await import("./tellio-store.server");
+    return setLinkStatus(req.headers, data.linkId, data.status);
+  });
+
+export const generateQrFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { url: string; darkColor?: string }) => input)
+  .handler(async ({ data }) => {
+    const { generateQrCodeData } = await import("./tellio-store.server");
+    return generateQrCodeData(data.url, data.darkColor);
+  });
+
+export const markThreadReadFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { threadId: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { markThreadRead } = await import("./tellio-store.server");
+    return markThreadRead(req.headers, data.threadId);
+  });
+
+export const postOwnerReplyFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      threadId: string;
+      body: string;
+      replyToId?: string | null;
+      publishInFeed?: boolean;
+      responderVoiceOverride?: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { postOwnerOrMemberReply } = await import("./tellio-store.server");
+    return postOwnerOrMemberReply(req.headers, data);
+  });
+
+export const updateThreadControlsFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      threadId: string;
+      action:
+        | "accept"
+        | "decline"
+        | "close"
+        | "reopen"
+        | "pin"
+        | "unpin"
+        | "rename"
+        | "block_sender"
+        | "unblock_sender"
+        | "triage";
+      ownerLabel?: string;
+      workflowStatus?: WorkflowStatus;
+      categoryId?: string | null;
+      assignedTo?: string | null;
+      tagsRaw?: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { updateThreadControls } = await import("./tellio-store.server");
+    return updateThreadControls(req.headers, data);
+  });
+
+export const updateMessageControlsFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      messageId: string;
+      action:
+        | "approve"
+        | "hide"
+        | "publish"
+        | "unpublish"
+        | "pin"
+        | "unpin"
+        | "toggle_answered";
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { updateMessageControls } = await import("./tellio-store.server");
+    return updateMessageControls(req.headers, data);
+  });
+
+export const submitReportFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { messageId: string; reason: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { submitAbuseReport } = await import("./tellio-store.server");
+    return submitAbuseReport(req.headers, data);
+  });
+
+export const updateOwnerSettingsFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      displayName: string;
+      bio: string;
+      themeColor: string;
+      plan: PlanTier;
+      pushEnabled: boolean;
+      emailEnabled: boolean;
+      digestFrequency: "instant" | "daily" | "weekly" | "off";
+      showMessagePreview: boolean;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { updateOwnerSettings } = await import("./tellio-store.server");
+    return updateOwnerSettings(req.headers, data);
+  });
+
+export const createOrganizationFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      name: string;
+      slug: string;
+      brandColor: string;
+      welcomeMessage: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { createBusinessOrganization } = await import("./tellio-store.server");
+    return createBusinessOrganization(req.headers, data);
+  });
+
+export const getOrganizationSuiteFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { orgSlug: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { getOrganizationSuiteData } = await import("./tellio-store.server");
+    return getOrganizationSuiteData(req.headers, data.orgSlug);
+  });
+
+export const manageOrganizationFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (
+      input:
+        | {
+            kind: "add_category";
+            organizationId: string;
+            name: string;
+            color: string;
+            keywordsRaw: string;
+          }
+        | {
+            kind: "add_form";
+            organizationId: string;
+            name: string;
+            description: string;
+            fields: StructuredFormField[];
+          }
+        | {
+            kind: "add_escalation";
+            organizationId: string;
+            name: string;
+            keywordsRaw: string;
+            emailsRaw: string;
+          }
+        | {
+            kind: "add_member";
+            organizationId: string;
+            email: string;
+            name: string;
+            role: OrgRole;
+          }
+        | {
+            kind: "export_csv";
+            organizationId: string;
+          },
+    ) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { manageOrganizationConfig } = await import("./tellio-store.server");
+    return manageOrganizationConfig(req.headers, data);
+  });
+
+export const getAdminQueueFn = createServerFn({ method: "GET", strict: false }).handler(
+  async () => {
+    const req = getRequest();
+    const { getPlatformAdminQueue } = await import("./tellio-store.server");
+    return getPlatformAdminQueue(req.headers);
+  },
+);
+
+export const resolveAdminReportFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      reportId: string;
+      status: "resolved" | "dismissed";
+      hideMessage?: boolean;
+      pauseLink?: boolean;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { resolvePlatformReport } = await import("./tellio-store.server");
+    return resolvePlatformReport(req.headers, data);
+  });

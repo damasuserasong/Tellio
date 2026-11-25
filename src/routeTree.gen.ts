@@ -10,33 +10,237 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnonymityRouteImport } from './routes/anonymity'
+import { Route as AppRouteImport } from './routes/app'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RecoverRouteImport } from './routes/recover'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as HandleIndexRouteImport } from './routes/$handle/index'
+import { Route as HandleSlugRouteImport } from './routes/$handle/$slug'
+import { Route as AppIndexRouteImport } from './routes/app/index'
+import { Route as AppAdminRouteImport } from './routes/app/admin'
+import { Route as AppInboxRouteImport } from './routes/app/inbox'
+import { Route as AppLinksRouteImport } from './routes/app/links'
+import { Route as AppSettingsRouteImport } from './routes/app/settings'
+import { Route as TSecretRouteImport } from './routes/t/$secret'
+import { Route as AppOrgOrgSlugRouteImport } from './routes/app/org/$orgSlug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnonymityRoute = AnonymityRouteImport.update({
+  id: '/anonymity',
+  path: '/anonymity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoverRoute = RecoverRouteImport.update({
+  id: '/recover',
+  path: '/recover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HandleIndexRoute = HandleIndexRouteImport.update({
+  id: '/$handle/',
+  path: '/$handle/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HandleSlugRoute = HandleSlugRouteImport.update({
+  id: '/$handle/$slug',
+  path: '/$handle/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLinksRoute = AppLinksRouteImport.update({
+  id: '/links',
+  path: '/links',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const TSecretRoute = TSecretRouteImport.update({
+  id: '/t/$secret',
+  path: '/t/$secret',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppOrgOrgSlugRoute = AppOrgOrgSlugRouteImport.update({
+  id: '/org/$orgSlug',
+  path: '/org/$orgSlug',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/anonymity': typeof AnonymityRoute
+  '/app': typeof AppRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
+  '/recover': typeof RecoverRoute
+  '/terms': typeof TermsRoute
+  '/$handle/$slug': typeof HandleSlugRoute
+  '/app/admin': typeof AppAdminRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/links': typeof AppLinksRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/t/$secret': typeof TSecretRoute
+  '/$handle/': typeof HandleIndexRoute
+  '/app/': typeof AppIndexRoute
+  '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/anonymity': typeof AnonymityRoute
+  '/auth': typeof AuthRoute
+  '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
+  '/recover': typeof RecoverRoute
+  '/terms': typeof TermsRoute
+  '/$handle/$slug': typeof HandleSlugRoute
+  '/app/admin': typeof AppAdminRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/links': typeof AppLinksRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/t/$secret': typeof TSecretRoute
+  '/$handle': typeof HandleIndexRoute
+  '/app': typeof AppIndexRoute
+  '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/anonymity': typeof AnonymityRoute
+  '/app': typeof AppRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
+  '/recover': typeof RecoverRoute
+  '/terms': typeof TermsRoute
+  '/$handle/$slug': typeof HandleSlugRoute
+  '/app/admin': typeof AppAdminRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/links': typeof AppLinksRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/t/$secret': typeof TSecretRoute
+  '/$handle/': typeof HandleIndexRoute
+  '/app/': typeof AppIndexRoute
+  '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/anonymity'
+    | '/app'
+    | '/auth'
+    | '/onboarding'
+    | '/privacy'
+    | '/recover'
+    | '/terms'
+    | '/$handle/$slug'
+    | '/app/admin'
+    | '/app/inbox'
+    | '/app/links'
+    | '/app/settings'
+    | '/t/$secret'
+    | '/$handle/'
+    | '/app/'
+    | '/app/org/$orgSlug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/anonymity'
+    | '/auth'
+    | '/onboarding'
+    | '/privacy'
+    | '/recover'
+    | '/terms'
+    | '/$handle/$slug'
+    | '/app/admin'
+    | '/app/inbox'
+    | '/app/links'
+    | '/app/settings'
+    | '/t/$secret'
+    | '/$handle'
+    | '/app'
+    | '/app/org/$orgSlug'
+  id:
+    | '__root__'
+    | '/'
+    | '/anonymity'
+    | '/app'
+    | '/auth'
+    | '/onboarding'
+    | '/privacy'
+    | '/recover'
+    | '/terms'
+    | '/$handle/$slug'
+    | '/app/admin'
+    | '/app/inbox'
+    | '/app/links'
+    | '/app/settings'
+    | '/t/$secret'
+    | '/$handle/'
+    | '/app/'
+    | '/app/org/$orgSlug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnonymityRoute: typeof AnonymityRoute
+  AppRoute: typeof AppRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  OnboardingRoute: typeof OnboardingRoute
+  PrivacyRoute: typeof PrivacyRoute
+  RecoverRoute: typeof RecoverRoute
+  TermsRoute: typeof TermsRoute
+  HandleSlugRoute: typeof HandleSlugRoute
+  TSecretRoute: typeof TSecretRoute
+  HandleIndexRoute: typeof HandleIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +252,153 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/anonymity': {
+      id: '/anonymity'
+      path: '/anonymity'
+      fullPath: '/anonymity'
+      preLoaderRoute: typeof AnonymityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recover': {
+      id: '/recover'
+      path: '/recover'
+      fullPath: '/recover'
+      preLoaderRoute: typeof RecoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$handle/': {
+      id: '/$handle/'
+      path: '/$handle'
+      fullPath: '/$handle/'
+      preLoaderRoute: typeof HandleIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$handle/$slug': {
+      id: '/$handle/$slug'
+      path: '/$handle/$slug'
+      fullPath: '/$handle/$slug'
+      preLoaderRoute: typeof HandleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/': {
+      id: '/app/'
+      path: '/'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/admin': {
+      id: '/app/admin'
+      path: '/admin'
+      fullPath: '/app/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/inbox': {
+      id: '/app/inbox'
+      path: '/inbox'
+      fullPath: '/app/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/links': {
+      id: '/app/links'
+      path: '/links'
+      fullPath: '/app/links'
+      preLoaderRoute: typeof AppLinksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/settings': {
+      id: '/app/settings'
+      path: '/settings'
+      fullPath: '/app/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/t/$secret': {
+      id: '/t/$secret'
+      path: '/t/$secret'
+      fullPath: '/t/$secret'
+      preLoaderRoute: typeof TSecretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/org/$orgSlug': {
+      id: '/app/org/$orgSlug'
+      path: '/org/$orgSlug'
+      fullPath: '/app/org/$orgSlug'
+      preLoaderRoute: typeof AppOrgOrgSlugRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppAdminRoute: typeof AppAdminRoute
+  AppInboxRoute: typeof AppInboxRoute
+  AppLinksRoute: typeof AppLinksRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppOrgOrgSlugRoute: typeof AppOrgOrgSlugRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAdminRoute: AppAdminRoute,
+  AppInboxRoute: AppInboxRoute,
+  AppLinksRoute: AppLinksRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppOrgOrgSlugRoute: AppOrgOrgSlugRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnonymityRoute: AnonymityRoute,
+  AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRoute,
+  OnboardingRoute: OnboardingRoute,
+  PrivacyRoute: PrivacyRoute,
+  RecoverRoute: RecoverRoute,
+  TermsRoute: TermsRoute,
+  HandleSlugRoute: HandleSlugRoute,
+  TSecretRoute: TSecretRoute,
+  HandleIndexRoute: HandleIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
