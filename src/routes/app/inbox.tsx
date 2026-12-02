@@ -33,6 +33,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   getOwnerDashboardFn,
+  getPublicCatalogFn,
   markThreadReadFn,
   postOwnerReplyFn,
   submitReportFn,
@@ -40,8 +41,13 @@ import {
   updateThreadControlsFn,
 } from "@/lib/tellio-api";
 import { downloadSvgAsPng, downloadTextFile } from "@/lib/tellio-client-auth";
+import {
+  DEFAULT_PLATFORM_PLANS,
+  findEntitlementsForPlan,
+  type PlanPackageRecord,
+} from "@/lib/tellio-cms-defaults";
 import { useRealtimeRefresh } from "@/lib/use-realtime-refresh";
-import { TIER_CAPABILITIES, buildReplyShareCardSvg, type PlanTier } from "@/lib/tellio-rules";
+import { buildReplyShareCardSvg } from "@/lib/tellio-rules";
 
 export const Route = createFileRoute("/app/inbox")({
   head: () => ({
@@ -69,9 +75,17 @@ function OwnerInboxPage() {
 
   const [shareCardOpen, setShareCardOpen] = React.useState(false);
   const [shareCardSvg, setShareCardSvg] = React.useState("");
+  const [catalogPlans, setCatalogPlans] =
+    React.useState<PlanPackageRecord[]>(DEFAULT_PLATFORM_PLANS);
 
   const [reportTargetMsgId, setReportTargetMsgId] = React.useState<string | null>(null);
   const [reportReason, setReportReason] = React.useState("Harassment or abusive language");
+
+  React.useEffect(() => {
+    void getPublicCatalogFn().then((c) => {
+      if (c.plans.length > 0) setCatalogPlans(c.plans);
+    });
+  }, []);
 
   const refresh = React.useCallback(async () => {
     try {
@@ -151,7 +165,8 @@ function OwnerInboxPage() {
     const msg = activeThread.messages.find((m) => m.id === msgId);
     if (!msg) return;
     const reply = activeThread.messages.find((r) => r.replyToId === msg.id);
-    const plan = (dashboard.viewer.profile.plan || "free") as PlanTier;
+    const plan = dashboard.viewer.profile.plan || "free";
+    const caps = findEntitlementsForPlan(catalogPlans, plan);
     const svg = buildReplyShareCardSvg({
       ownerName: dashboard.viewer.profile.display_name,
       handle: dashboard.viewer.profile.handle || "tellio",
@@ -159,7 +174,7 @@ function OwnerInboxPage() {
       questionBody: msg.body,
       replyBody: reply?.body,
       brandColor: dashboard.viewer.profile.theme_color || "#00C7B7",
-      watermarked: TIER_CAPABILITIES[plan].watermarkedShareCards,
+      watermarked: caps.watermarkedShareCards,
     });
     setShareCardSvg(svg);
     setShareCardOpen(true);

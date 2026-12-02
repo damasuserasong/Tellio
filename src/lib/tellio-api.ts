@@ -291,7 +291,7 @@ export const updateOwnerSettingsFn = createServerFn({ method: "POST", strict: fa
       displayName: string;
       bio: string;
       themeColor: string;
-      plan: PlanTier;
+      plan: string;
       pushEnabled: boolean;
       emailEnabled: boolean;
       digestFrequency: "instant" | "daily" | "weekly" | "off";
@@ -390,7 +390,13 @@ export const resolveAdminReportFn = createServerFn({ method: "POST", strict: fal
   });
 
 export const startCheckoutFn = createServerFn({ method: "POST", strict: false })
-  .validator((input: { provider: "paystack" | "stripe"; plan: "pro" | "business" }) => input)
+  .validator(
+    (input: {
+      provider: "paystack" | "stripe";
+      plan: string;
+      interval?: "monthly" | "yearly" | undefined;
+    }) => input,
+  )
   .handler(async ({ data }) => {
     const req = getRequest();
     const { resolveActorFromHeaders } = await import("./tellio-store.server");
@@ -423,4 +429,115 @@ export const removePushSubscriptionFn = createServerFn({ method: "POST", strict:
     const req = getRequest();
     const { removePushSubscription } = await import("./tellio-store.server");
     return removePushSubscription(req.headers, data.endpoint);
+  });
+
+export const getPublicCatalogFn = createServerFn({ method: "GET", strict: false }).handler(
+  async () => {
+    const { getPublicPlatformCatalog } = await import("./tellio-cms.server");
+    return getPublicPlatformCatalog();
+  },
+);
+
+export const getPublicLegalDocFn = createServerFn({ method: "GET", strict: false })
+  .validator((input: { slug: "anonymity" | "privacy" | "terms" }) => input)
+  .handler(async ({ data }) => {
+    const { getPublicLegalDoc } = await import("./tellio-cms.server");
+    return getPublicLegalDoc(data.slug);
+  });
+
+export const getAdminControlPlaneFn = createServerFn({ method: "GET", strict: false }).handler(
+  async () => {
+    const req = getRequest();
+    const { getAdminControlPlaneData } = await import("./tellio-cms.server");
+    return getAdminControlPlaneData(req.headers);
+  },
+);
+
+export const saveAdminPlanFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: Omit<import("./tellio-cms-defaults").PlanPackageRecord, "updated_at">) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { upsertPlatformPlan } = await import("./tellio-cms.server");
+    return upsertPlatformPlan(req.headers, data);
+  });
+
+export const deleteAdminPlanFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { planId: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { deleteCustomPlatformPlan } = await import("./tellio-cms.server");
+    return deleteCustomPlatformPlan(req.headers, data.planId);
+  });
+
+export const saveAdminSettingsFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      announcement_enabled: boolean;
+      announcement_text: string;
+      announcement_link_label: string;
+      announcement_link_url: string;
+      hero_badge: string;
+      hero_headline_prefix: string;
+      hero_headline_accent: string;
+      hero_subheadline: string;
+      global_blocked_keywords_raw: string;
+      rate_limit_ip_5m: number;
+      rate_limit_device_5m: number;
+      helplines: import("./tellio-cms-defaults").CrisisHelpline[];
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { savePlatformSettings } = await import("./tellio-cms.server");
+    return savePlatformSettings(req.headers, data);
+  });
+
+export const manageAdminPromptsFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (
+      input:
+        | { kind: "add"; text: string; category: "general" | "creator" | "campus" | "workplace" }
+        | { kind: "toggle"; id: string; active: boolean }
+        | { kind: "delete"; id: string },
+    ) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { managePlatformPrompts } = await import("./tellio-cms.server");
+    return managePlatformPrompts(req.headers, data);
+  });
+
+export const saveAdminLegalDocFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      slug: "anonymity" | "privacy" | "terms";
+      title: string;
+      subtitle: string;
+      version: string;
+      effective_date: string;
+      sections: import("./tellio-cms-defaults").LegalDocSection[];
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { savePlatformLegalDoc } = await import("./tellio-cms.server");
+    return savePlatformLegalDoc(req.headers, data);
+  });
+
+export const adminUpdateAccountFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: {
+      targetUserId: string;
+      plan?: string | undefined;
+      grantRole?: "admin" | "moderator" | null | undefined;
+      revokeRole?: "admin" | "moderator" | null | undefined;
+      note?: string | undefined;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { adminUpdateAccountAccess } = await import("./tellio-cms.server");
+    return adminUpdateAccountAccess(req.headers, data);
   });

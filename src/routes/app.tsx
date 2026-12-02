@@ -109,7 +109,8 @@ function AppWorkspaceLayout() {
     );
   }
 
-  const isAdmin = viewer.roles.includes("admin") || viewer.roles.includes("moderator");
+  const isPlatformAdmin = viewer.roles.includes("admin");
+  const isStaff = isPlatformAdmin || viewer.roles.includes("moderator");
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -161,7 +162,7 @@ function AppWorkspaceLayout() {
             <span>Profile & Settings</span>
           </Link>
 
-          {isAdmin && (
+          {isStaff && (
             <Link
               to="/app/admin"
               className={
@@ -171,7 +172,7 @@ function AppWorkspaceLayout() {
               }
             >
               <ShieldAlert className="size-4 text-brand-aqua" />
-              <span>Moderation Queue</span>
+              <span>{isPlatformAdmin ? "Platform CMS & Admin" : "Moderation Queue"}</span>
             </Link>
           )}
 

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { getPlanEntitlements } from "./tellio-cms.server";
 import {
   TIER_CAPABILITIES,
   formatIdentityLabel,
@@ -194,7 +195,7 @@ export async function pgSaveOwnerLink(
     throw new Error("Slug must be 2–40 lowercase letters, numbers, or hyphens.");
   }
 
-  let effectivePlan: PlanTier = viewer.profile.plan as PlanTier;
+  let effectivePlan = viewer.profile.plan || "free";
   if (input.organizationId) {
     const ok = await pgCanAccessLink(
       { owner_id: viewer.userId, organization_id: input.organizationId },
@@ -205,7 +206,7 @@ export async function pgSaveOwnerLink(
     effectivePlan = "business";
   }
 
-  const caps = TIER_CAPABILITIES[effectivePlan];
+  const caps = await getPlanEntitlements(effectivePlan);
   if (!input.linkId && !input.organizationId) {
     const { count } = await supabaseAdmin
       .from("links")
@@ -214,7 +215,7 @@ export async function pgSaveOwnerLink(
       .is("organization_id", null);
     if ((count ?? 0) >= caps.maxPersonalLinks) {
       throw new Error(
-        `Your ${effectivePlan.toUpperCase()} plan supports up to ${caps.maxPersonalLinks} personal link(s). Upgrade to Pro in Settings to create more.`,
+        `Your ${effectivePlan.toUpperCase()} plan supports up to ${caps.maxPersonalLinks} personal link(s). Upgrade your plan in Settings to create more.`,
       );
     }
   }
@@ -637,7 +638,7 @@ export async function pgUpdateOwnerSettings(
     displayName: string;
     bio: string;
     themeColor: string;
-    plan: PlanTier;
+    plan: string;
     pushEnabled: boolean;
     emailEnabled: boolean;
     digestFrequency: "instant" | "daily" | "weekly" | "off";

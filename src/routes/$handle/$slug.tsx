@@ -27,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
-import { getPublicSenderFn, sendRespondentMessageFn } from "@/lib/tellio-api";
+import { getPublicCatalogFn, getPublicSenderFn, sendRespondentMessageFn } from "@/lib/tellio-api";
 import {
   pickRandomPrompt,
   type IdentityMode,
@@ -36,41 +36,48 @@ import {
 
 export const Route = createFileRoute("/$handle/$slug")({
   loader: async ({ params }) => {
-    return getPublicSenderFn({ data: { handle: params.handle, slug: params.slug } });
+    const [sender, catalog] = await Promise.all([
+      getPublicSenderFn({ data: { handle: params.handle, slug: params.slug } }),
+      getPublicCatalogFn(),
+    ]);
+    return { sender, catalog };
   },
-  head: ({ loaderData, params }) => ({
-    meta: [
-      {
-        title: loaderData
-          ? `${loaderData.link.title} — ${loaderData.ownerDisplayName} on Tellio`
-          : `Message @${params.handle} — Tellio`,
-      },
-      {
-        name: "description",
-        content:
-          loaderData?.link.prompt ||
-          loaderData?.ownerBio ||
-          "Send a message on your terms — anonymous, chosen name, or real name.",
-      },
-      {
-        property: "og:title",
-        content: loaderData
-          ? `${loaderData.ownerDisplayName}: "${loaderData.link.title}"`
-          : `Send a message on Tellio`,
-      },
-      {
-        property: "og:description",
-        content:
-          loaderData?.link.prompt ||
-          "No account needed. Choose anonymous, a pen name, or your real name.",
-      },
-    ],
-  }),
+  head: ({ loaderData, params }) => {
+    const sender = loaderData?.sender;
+    return {
+      meta: [
+        {
+          title: sender
+            ? `${sender.link.title} — ${sender.ownerDisplayName} on Tellio`
+            : `Message @${params.handle} — Tellio`,
+        },
+        {
+          name: "description",
+          content:
+            sender?.link.prompt ||
+            sender?.ownerBio ||
+            "Send a message on your terms — anonymous, chosen name, or real name.",
+        },
+        {
+          property: "og:title",
+          content: sender
+            ? `${sender.ownerDisplayName}: "${sender.link.title}"`
+            : `Send a message on Tellio`,
+        },
+        {
+          property: "og:description",
+          content:
+            sender?.link.prompt ||
+            "No account needed. Choose anonymous, a pen name, or your real name.",
+        },
+      ],
+    };
+  },
   component: PublicSenderPage,
 });
 
 function PublicSenderPage() {
-  const data = Route.useLoaderData();
+  const { sender: data, catalog } = Route.useLoaderData();
   const router = useRouter();
   const params = Route.useParams();
 
@@ -241,7 +248,15 @@ function PublicSenderPage() {
               <button
                 type="button"
                 title="Try another prompt idea"
-                onClick={() => setActivePrompt((cur) => pickRandomPrompt(cur))}
+                onClick={() =>
+                  setActivePrompt((cur) => {
+                    const pool = catalog.prompts.map((p) => p.text);
+                    if (pool.length === 0) return pickRandomPrompt(cur);
+                    const nextPool = pool.filter((p) => p !== cur);
+                    const list = nextPool.length > 0 ? nextPool : pool;
+                    return list[Math.floor(Math.random() * list.length)] ?? pickRandomPrompt(cur);
+                  })
+                }
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-secondary"
               >
                 <Dices className="size-3.5 text-brand-teal-deep" />
@@ -277,19 +292,27 @@ function PublicSenderPage() {
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   If you or someone close to you is going through a crisis, confidential trained
-                  listeners are available right now: Ghana Helpline{" "}
-                  <strong>+233 20 685 3800</strong>, US/Canada <strong>988</strong>, UK{" "}
-                  <strong>116 123</strong>, or{" "}
-                  <a
-                    href="https://findahelpline.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold underline"
-                  >
-                    findahelpline.com
-                  </a>
-                  .
+                  listeners are available right now:
                 </p>
+                <ul className="mt-2 space-y-1 font-ui text-muted-foreground">
+                  {catalog.settings.helplines.map((h, i) => (
+                    <li key={i}>
+                      <strong className="text-foreground">{h.region}:</strong>{" "}
+                      {h.url ? (
+                        <a
+                          href={h.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold underline"
+                        >
+                          {h.contact}
+                        </a>
+                      ) : (
+                        h.contact
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

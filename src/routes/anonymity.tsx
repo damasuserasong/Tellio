@@ -3,14 +3,17 @@ import { CheckCircle2, HeartHandshake, ShieldCheck, XCircle } from "lucide-react
 
 import { SiteFooter, SiteHeader } from "@/components/layout/SiteChrome";
 import { Button } from "@/components/ui/button";
+import { getPublicLegalDocFn } from "@/lib/tellio-api";
 
 export const Route = createFileRoute("/anonymity")({
-  head: () => ({
+  loader: () => getPublicLegalDocFn({ data: { slug: "anonymity" } }),
+  head: ({ loaderData }) => ({
     meta: [
-      { title: "Anonymity & Logging Statement — Tellio" },
+      { title: `${loaderData?.doc.title ?? "Anonymity & Logging Statement"} — Tellio` },
       {
         name: "description",
         content:
+          loaderData?.doc.subtitle ??
           "Plain-language breakdown of how Tellio protects respondent identity, what is stored, and what is never logged.",
       },
     ],
@@ -19,25 +22,18 @@ export const Route = createFileRoute("/anonymity")({
 });
 
 function AnonymityPage() {
+  const { doc, helplines } = Route.useLoaderData();
+
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6 lg:py-16">
         <div className="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-xs font-bold text-foreground">
           <ShieldCheck className="size-4 text-brand-teal-deep" />
-          Trust by Construction
+          Trust by Construction • v{doc.version} ({doc.effective_date})
         </div>
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Anonymity & Logging Statement
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          When you send an anonymous message on Tellio,{" "}
-          <strong className="text-foreground">
-            neither the link owner, nor a Business workspace administrator, nor Tellio staff can
-            unmask who you are through the product.
-          </strong>{" "}
-          We enforce this through database architecture rather than marketing promises.
-        </p>
+        <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">{doc.title}</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground">{doc.subtitle}</p>
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-border bg-card p-6">
@@ -98,18 +94,16 @@ function AnonymityPage() {
           </div>
         </div>
 
-        <section className="mt-10 rounded-2xl border border-border bg-secondary/40 p-6">
-          <h2 className="text-lg font-bold">Continuity Without Accounts</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            When you start a private thread, Tellio generates a random secret link and an
-            8-character recovery code (
-            <code className="rounded bg-card px-1.5 py-0.5 font-ui text-xs">TL-XXXX-XXXX</code>) and
-            shows them to you once. Only their SHA-256 hashes are saved in PostgreSQL, and
-            column-level database permissions revoke read access on hash columns from authenticated
-            owners. If you lose both your thread link and recovery code, the thread cannot be
-            recovered by anyone — by design.
-          </p>
-        </section>
+        <div className="mt-8 space-y-4">
+          {doc.sections.map((section, idx) => (
+            <section key={idx} className="rounded-2xl border border-border bg-secondary/40 p-6">
+              <h2 className="text-lg font-bold">{section.heading}</h2>
+              <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                {section.body}
+              </p>
+            </section>
+          ))}
+        </div>
 
         <section className="mt-8 rounded-2xl border border-brand-teal/35 bg-card p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -122,28 +116,25 @@ function AnonymityPage() {
             in immediate danger or experiencing thoughts of self-harm, please reach out directly:
           </p>
           <ul className="mt-4 space-y-1.5 font-ui text-xs text-muted-foreground">
-            <li>
-              <strong className="text-foreground">Ghana Mental Health Helpline:</strong> +233 20 685
-              3800 / National Emergency: 112
-            </li>
-            <li>
-              <strong className="text-foreground">US & Canada Crisis Lifeline:</strong> Call or text
-              988
-            </li>
-            <li>
-              <strong className="text-foreground">UK Samaritans:</strong> Call 116 123
-            </li>
-            <li>
-              <strong className="text-foreground">International Directory:</strong>{" "}
-              <a
-                href="https://findahelpline.com"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-brand-teal-deep underline"
-              >
-                findahelpline.com
-              </a>
-            </li>
+            {helplines.map((h, idx) => (
+              <li key={idx}>
+                <strong className="text-foreground">
+                  {h.region} ({h.label}):
+                </strong>{" "}
+                {h.url ? (
+                  <a
+                    href={h.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-brand-teal-deep underline"
+                  >
+                    {h.contact}
+                  </a>
+                ) : (
+                  h.contact
+                )}
+              </li>
+            ))}
           </ul>
         </section>
 

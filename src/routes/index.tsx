@@ -6,7 +6,9 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  Megaphone,
   MessageSquare,
+  Minus,
   QrCode,
   ShieldCheck,
   Sparkles,
@@ -18,9 +20,17 @@ import * as React from "react";
 import { SiteFooter, SiteHeader } from "@/components/layout/SiteChrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getPublicCatalogFn } from "@/lib/tellio-api";
+import {
+  computeYearlySavingsPercent,
+  formatMinorCurrency,
+  type BillingInterval,
+  type SupportedCurrency,
+} from "@/lib/tellio-cms-defaults";
 import type { IdentityMode } from "@/lib/tellio-rules";
 
 export const Route = createFileRoute("/")({
+  loader: () => getPublicCatalogFn(),
   head: () => ({
     meta: [
       { title: "Tellio — Your voice, your terms." },
@@ -75,11 +85,45 @@ const DEMO_MODES: Record<
 };
 
 function LandingPage() {
+  const catalog = Route.useLoaderData();
+  const { settings, plans } = catalog;
+
   const [previewMode, setPreviewMode] = React.useState<IdentityMode>("anonymous");
+  const [currency, setCurrency] = React.useState<SupportedCurrency>("GHS");
+  const [interval, setInterval] = React.useState<BillingInterval>("monthly");
+
   const activeDemo = DEMO_MODES[previewMode];
+
+  const maxSavings = React.useMemo(() => {
+    return plans.reduce((acc, p) => {
+      const pct =
+        currency === "GHS"
+          ? computeYearlySavingsPercent(p.price_ghs_monthly, p.price_ghs_yearly)
+          : computeYearlySavingsPercent(p.price_usd_monthly, p.price_usd_yearly);
+      return Math.max(acc, pct);
+    }, 0);
+  }, [plans, currency]);
 
   return (
     <div className="flex min-h-screen flex-col">
+      {settings.announcement_enabled && settings.announcement_text && (
+        <div className="border-b border-brand-teal/25 bg-surface-dark px-4 py-2.5 text-center text-xs text-surface-dark-foreground">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2">
+            <Megaphone className="size-3.5 text-brand-teal" />
+            <span>{settings.announcement_text}</span>
+            {settings.announcement_link_label && settings.announcement_link_url && (
+              <a
+                href={settings.announcement_link_url}
+                className="inline-flex items-center gap-1 font-bold text-brand-aqua underline"
+              >
+                <span>{settings.announcement_link_label}</span>
+                <ArrowRight className="size-3" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       <SiteHeader darkHero />
 
       <main className="flex-1">
@@ -89,20 +133,16 @@ function LandingPage() {
             <div className="lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-brand-teal/30 bg-brand-teal/10 px-3.5 py-1.5 text-xs font-semibold text-brand-aqua">
                 <ShieldCheck className="size-3.5 text-brand-teal" />
-                Zero fake messages • Zero paid reveals • PWA ready
+                {settings.hero_badge}
               </div>
 
               <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-surface-dark-foreground sm:text-5xl lg:text-6xl">
-                Your voice, <span className="text-brand-teal">your terms.</span>
+                {settings.hero_headline_prefix}{" "}
+                <span className="text-brand-teal">{settings.hero_headline_accent}</span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-surface-dark-muted sm:text-lg">
-                Tellio gives individuals, creators, and organizations a trusted link for honest
-                two-way conversations. Senders never need an account and choose how they appear:
-                <strong className="font-semibold text-surface-dark-foreground">
-                  {" "}
-                  anonymous, under a chosen name, or under their real name.
-                </strong>
+                {settings.hero_subheadline}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -400,112 +440,175 @@ function LandingPage() {
           </div>
         </section>
 
-        {/* Tiers */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+        {/* Dynamic CMS Packages & Pricing */}
+        <section id="pricing" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
           <div className="text-center">
             <p className="text-xs font-bold tracking-widest text-brand-teal-deep uppercase">
               Charge organizations, never respondents
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Three tiers built on one privacy core
+              Packages built on one privacy core
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-sm text-muted-foreground">
               Every respondent participates free of charge with no account. No unmasking or sender
-              hint feature is ever sold on any plan.
+              hint feature is ever sold on any package.
             </p>
+
+            {/* Currency & Billing Cycle Switcher */}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <div className="inline-flex rounded-xl border border-border bg-secondary/50 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setCurrency("GHS")}
+                  className={`rounded-lg px-3 py-1.5 font-bold transition ${
+                    currency === "GHS"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  GHS (GH₵ • Mobile Money & Card)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrency("USD")}
+                  className={`rounded-lg px-3 py-1.5 font-bold transition ${
+                    currency === "USD"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  USD ($ • Global Card)
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-xl border border-border bg-secondary/50 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setInterval("monthly")}
+                  className={`rounded-lg px-3 py-1.5 font-bold transition ${
+                    interval === "monthly"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInterval("yearly")}
+                  className={`rounded-lg px-3 py-1.5 font-bold transition ${
+                    interval === "yearly"
+                      ? "bg-card text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Yearly {maxSavings > 0 ? `(Save up to ${maxSavings}%)` : ""}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            <div className="flex flex-col rounded-2xl border border-border bg-card p-7">
-              <h3 className="text-lg font-bold">Personal</h3>
-              <p className="mt-1 text-sm text-muted-foreground">For individuals & students</p>
-              <p className="mt-4 text-3xl font-extrabold">Free</p>
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> 1 public shareable link
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> 1-on-1 private threads & owner
-                  feed
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Anonymous, chosen name & real
-                  name
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Two-way replies & recovery codes
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Watermarked reply share cards
-                </li>
-              </ul>
-              <Button asChild variant="outline" className="mt-8 w-full">
-                <Link to="/auth">Get started free</Link>
-              </Button>
-            </div>
+          <div
+            className={`mt-12 grid gap-6 ${
+              plans.length >= 4 ? "md:grid-cols-2 lg:grid-cols-4" : "lg:grid-cols-3"
+            }`}
+          >
+            {plans.map((pkg) => {
+              const isDarkCard = pkg.id === "business";
+              const minorPrice =
+                currency === "GHS"
+                  ? interval === "yearly" && pkg.price_ghs_yearly > 0
+                    ? pkg.price_ghs_yearly
+                    : pkg.price_ghs_monthly
+                  : interval === "yearly" && pkg.price_usd_yearly > 0
+                    ? pkg.price_usd_yearly
+                    : pkg.price_usd_monthly;
 
-            <div className="flex flex-col rounded-2xl border-2 border-brand-teal bg-card p-7 shadow-md">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold">Pro</h3>
-                <Badge className="bg-primary text-primary-foreground">Creators & Clubs</Badge>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">Control, curation & custom brand</p>
-              <p className="mt-4 text-3xl font-extrabold">Pro</p>
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Up to 15 links per profile
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Approval-first & Named-only
-                  modes
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Curated public Q&A feed
-                  publishing
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Custom brand colors &
-                  unwatermarked cards
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Downloadable SVG & PNG QR codes
-                </li>
-              </ul>
-              <Button asChild className="mt-8 w-full font-semibold">
-                <Link to="/auth">Start with Pro</Link>
-              </Button>
-            </div>
+              return (
+                <div
+                  key={pkg.id}
+                  className={`flex flex-col rounded-2xl p-7 ${
+                    isDarkCard
+                      ? "border border-surface-dark-border bg-surface-dark text-surface-dark-foreground"
+                      : pkg.is_highlighted
+                        ? "border-2 border-brand-teal bg-card shadow-md"
+                        : "border border-border bg-card"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-bold">{pkg.name}</h3>
+                    {pkg.badge_text && (
+                      <Badge
+                        className={
+                          isDarkCard
+                            ? "bg-brand-teal/15 text-brand-aqua"
+                            : "bg-primary text-primary-foreground"
+                        }
+                      >
+                        {pkg.badge_text}
+                      </Badge>
+                    )}
+                  </div>
 
-            <div className="flex flex-col rounded-2xl border border-surface-dark-border bg-surface-dark p-7 text-surface-dark-foreground">
-              <h3 className="text-lg font-bold">Business Suite</h3>
-              <p className="mt-1 text-sm text-surface-dark-muted">
-                Companies, schools, churches & events
-              </p>
-              <p className="mt-4 text-3xl font-extrabold text-brand-teal">Workspace</p>
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm text-surface-dark-muted">
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Unlimited department, branch & event
-                  QR links
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Team inbox (Admin, Responder, Viewer)
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Structured forms (ratings, choices,
-                  text)
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Urgent keyword escalation alerts
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Analytics, audited CSV export & audit
-                  trail
-                </li>
-              </ul>
-              <Button asChild className="mt-8 w-full font-semibold">
-                <Link to="/auth">Launch Business Workspace</Link>
-              </Button>
-            </div>
+                  <p
+                    className={`mt-1 text-sm ${
+                      isDarkCard ? "text-surface-dark-muted" : "text-muted-foreground"
+                    }`}
+                  >
+                    {pkg.tagline}
+                  </p>
+
+                  <div className="mt-4 flex items-baseline gap-1.5">
+                    <span
+                      className={`text-3xl font-extrabold ${isDarkCard ? "text-brand-teal" : ""}`}
+                    >
+                      {formatMinorCurrency(minorPrice, currency)}
+                    </span>
+                    {minorPrice > 0 && (
+                      <span
+                        className={`text-xs font-medium ${
+                          isDarkCard ? "text-surface-dark-muted" : "text-muted-foreground"
+                        }`}
+                      >
+                        /{interval === "yearly" ? "year" : "month"}
+                      </span>
+                    )}
+                  </div>
+
+                  <ul
+                    className={`mt-6 flex-1 space-y-2.5 text-sm ${
+                      isDarkCard ? "text-surface-dark-muted" : ""
+                    }`}
+                  >
+                    {pkg.marketing_features.map((feat, idx) => (
+                      <li
+                        key={idx}
+                        className={`flex items-start gap-2 ${feat.included ? "" : "opacity-55"}`}
+                      >
+                        {feat.included ? (
+                          <Check
+                            className={`mt-0.5 size-4 shrink-0 ${
+                              isDarkCard ? "text-brand-teal" : "text-brand-teal-deep"
+                            }`}
+                          />
+                        ) : (
+                          <Minus className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        )}
+                        <span>{feat.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Button
+                    asChild
+                    variant={pkg.id === "free" && !pkg.is_highlighted ? "outline" : "default"}
+                    className="mt-8 w-full font-semibold"
+                  >
+                    <Link to="/auth">{pkg.cta_label}</Link>
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </section>
       </main>

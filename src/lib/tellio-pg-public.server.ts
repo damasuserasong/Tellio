@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
+import { getPublicPlatformCatalog } from "./tellio-cms.server";
 import {
   createHumanChallenge,
   extractAnonymousNetworkHint,
@@ -313,10 +314,11 @@ export async function pgSubmitRespondentMessage(params: {
     throw new Error("Please complete the spam check correctly and try again.");
   }
 
+  const catalog = await getPublicPlatformCatalog();
   const netHint = extractAnonymousNetworkHint(params.headers);
   const ipLimit = await checkAndRecordRateLimit(
     await hashRateLimitBucket("send_ip", netHint),
-    20,
+    catalog.settings.rate_limit_ip_5m,
     300,
   );
   if (!ipLimit.allowed) {
@@ -389,7 +391,7 @@ export async function pgSubmitRespondentMessage(params: {
   const scopedDeviceHash = await sha256Hex(`${link.id}:${deviceToken}`);
   const devLimit = await checkAndRecordRateLimit(
     await hashRateLimitBucket(`send_dev:${link.id}`, scopedDeviceHash),
-    10,
+    catalog.settings.rate_limit_device_5m,
     300,
   );
   if (!devLimit.allowed) {
@@ -463,7 +465,10 @@ export async function pgSubmitRespondentMessage(params: {
     };
   }
 
-  const modResult = evaluateMessageModeration(cleanBody, link.keyword_filters);
+  const modResult = evaluateMessageModeration(cleanBody, [
+    ...catalog.settings.global_blocked_keywords,
+    ...link.keyword_filters,
+  ]);
   const selfHarmSupport = containsSelfHarmSignal(cleanBody);
   const publicLabel = formatIdentityLabel(
     identity.identity_mode as IdentityMode,

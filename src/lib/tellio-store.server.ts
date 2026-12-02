@@ -14,6 +14,8 @@ import {
   type HumanChallenge,
 } from "./tellio-crypto.server";
 import { dispatchOwnerNotification, sendWebPush } from "./tellio-notifications.server";
+import type { AdminAccountSummary, AdminOrganizationSummary } from "./tellio-cms-defaults";
+import { getPlanEntitlements, getPublicPlatformCatalog } from "./tellio-cms.server";
 import {
   pgCreateBusinessOrganization,
   pgDeleteRespondentOwnMessage,
@@ -79,7 +81,7 @@ export interface ProfileRecord {
   bio: string;
   avatar_url: string | null;
   age_confirmed: boolean;
-  plan: PlanTier;
+  plan: string;
   theme_color: string;
   created_at: string;
 }
@@ -945,11 +947,24 @@ export async function registerOrSignInAccount(params: {
   };
 }
 
+function isBootstrapAdminEmail(email: string): boolean {
+  const configured = (process.env["PLATFORM_ADMIN_EMAILS"] || "")
+    .split(/[,\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return Boolean(email && configured.includes(email.toLowerCase()));
+}
+
 export async function getViewerState(headers: Headers) {
   const actor = await resolveActorFromHeaders(headers);
   if (!actor) return null;
 
   if (isUsingSupabaseBackend()) {
+    if (isBootstrapAdminEmail(actor.email)) {
+      await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: actor.userId, role: "admin" }, { onConflict: "user_id,role" });
+    }
     const [{ data: profile }, { data: roles }, { data: memberships }, { data: prefs }] =
       await Promise.all([
         supabaseAdmin.from("profiles").select("*").eq("id", actor.userId).maybeSingle(),
@@ -1012,6 +1027,11 @@ export async function getViewerState(headers: Headers) {
   }
 
   const roles = db.roles.filter((r) => r.user_id === actor.userId).map((r) => r.role);
+  if (isBootstrapAdminEmail(actor.email) && !roles.includes("admin")) {
+    db.roles.push({ user_id: actor.userId, role: "admin" });
+    roles.push("admin");
+    await persistLocalDb(db);
+  }
   const userMemberships = db.memberships.filter((m) => m.user_id === actor.userId);
   const organizations = userMemberships
     .map((m) => {
@@ -1478,9 +1498,10 @@ export async function submitRespondentMessage(params: {
     throw new Error("Please complete the spam check correctly and try again.");
   }
 
+  const catalog = await getPublicPlatformCatalog();
   const netHint = extractAnonymousNetworkHint(params.headers);
   const ipBucket = await hashRateLimitBucket("send_ip", netHint);
-  const ipLimit = await checkAndRecordRateLimit(ipBucket, 20, 300);
+  const ipLimit = await checkAndRecordRateLimit(ipBucket, catalog.settings.rate_limit_ip_5m, 300);
   if (!ipLimit.allowed) {
     throw new Error(
       "Too many messages sent recently. Please wait a few minutes before sending again.",
@@ -1543,7 +1564,11 @@ export async function submitRespondentMessage(params: {
 
   const scopedDeviceHash = await sha256Hex(`${link.id}:${deviceToken}`);
   const deviceBucket = await hashRateLimitBucket(`send_dev:${link.id}`, scopedDeviceHash);
-  const devLimit = await checkAndRecordRateLimit(deviceBucket, 10, 300);
+  const devLimit = await checkAndRecordRateLimit(
+    deviceBucket,
+    catalog.settings.rate_limit_device_5m,
+    300,
+  );
   if (!devLimit.allowed) {
     throw new Error(
       "Slow down slightly — you've sent several messages on this link in the last few minutes.",
@@ -1591,7 +1616,8 @@ export async function submitRespondentMessage(params: {
     };
   }
 
-  const modResult = evaluateMessageModeration(cleanBody, link.keyword_filters);
+  const combinedKeywords = [...catalog.settings.global_blocked_keywords, ...link.keyword_filters];
+  const modResult = evaluateMessageModeration(cleanBody, combinedKeywords);
   const selfHarmSupport = containsSelfHarmSignal(cleanBody);
   const publicLabel = formatIdentityLabel(
     identity.identity_mode,
@@ -2045,7 +2071,7 @@ export async function saveOwnerLink(
     throw new Error("Slug must be 2–40 lowercase letters, numbers, or hyphens.");
   }
 
-  let effectivePlan: PlanTier = viewer.profile.plan as PlanTier;
+  let effectivePlan = viewer.profile.plan || "free";
   if (input.organizationId) {
     const member = db.memberships.find(
       (m) => m.organization_id === input.organizationId && m.user_id === viewer.userId,
@@ -2056,14 +2082,14 @@ export async function saveOwnerLink(
     effectivePlan = "business";
   }
 
-  const caps = TIER_CAPABILITIES[effectivePlan];
+  const caps = await getPlanEntitlements(effectivePlan);
   if (!input.linkId && !input.organizationId) {
     const currentCount = db.links.filter(
       (l) => l.owner_id === viewer.userId && !l.organization_id,
     ).length;
     if (currentCount >= caps.maxPersonalLinks) {
       throw new Error(
-        `Your ${effectivePlan.toUpperCase()} plan supports up to ${caps.maxPersonalLinks} personal link(s). Upgrade to Pro in Settings to create more.`,
+        `Your ${effectivePlan.toUpperCase()} plan supports up to ${caps.maxPersonalLinks} personal link(s). Upgrade your plan in Settings to create more.`,
       );
     }
   }
@@ -2528,7 +2554,7 @@ export async function updateOwnerSettings(
     displayName: string;
     bio: string;
     themeColor: string;
-    plan: PlanTier;
+    plan: string;
     pushEnabled: boolean;
     emailEnabled: boolean;
     digestFrequency: "instant" | "daily" | "weekly" | "off";
@@ -3211,7 +3237,7 @@ export function isBillingEnforced(): boolean {
 
 export async function setUserPlanFromBilling(params: {
   userId: string;
-  plan: PlanTier;
+  plan: string;
   provider: "paystack" | "stripe";
   providerRef: string;
   periodEnd: string | null;
@@ -3297,4 +3323,77 @@ async function notifyOwnerPush(db: LocalDatabaseState, userId: string, linkTitle
     db.push_subscriptions = (db.push_subscriptions ?? []).filter((s) => !gone.includes(s.endpoint));
     await persistLocalDb(db);
   }
+}
+
+export async function listLocalDirectoryForAdmin(): Promise<{
+  accounts: AdminAccountSummary[];
+  organizations: AdminOrganizationSummary[];
+}> {
+  const db = await readLocalDb();
+  const accounts: AdminAccountSummary[] = db.profiles.map((p) => {
+    const usr = db.users.find((u) => u.id === p.id);
+    const userRoles = db.roles.filter((r) => r.user_id === p.id).map((r) => r.role);
+    return {
+      userId: p.id,
+      email: usr?.email ?? "",
+      handle: p.handle,
+      displayName: p.display_name || "Owner",
+      plan: p.plan || "free",
+      roles: userRoles.length > 0 ? userRoles : ["user"],
+      personalLinkCount: db.links.filter((l) => l.owner_id === p.id && !l.organization_id).length,
+      organizationCount: db.memberships.filter((m) => m.user_id === p.id).length,
+      subscriptionProvider: p.plan === "free" ? null : "pilot_grant",
+      subscriptionStatus: p.plan === "free" ? null : "active",
+      createdAt: p.created_at,
+    };
+  });
+
+  const organizations: AdminOrganizationSummary[] = db.organizations.map((o) => {
+    const oLinks = db.links.filter((l) => l.organization_id === o.id);
+    const oLinkIds = new Set(oLinks.map((l) => l.id));
+    const creatorProf = db.profiles.find((p) => p.id === o.created_by);
+    const creatorUsr = db.users.find((u) => u.id === o.created_by);
+    return {
+      id: o.id,
+      name: o.name,
+      slug: o.slug,
+      plan: o.plan,
+      brandColor: o.brand_color,
+      ownerName: creatorProf?.display_name ?? "Admin",
+      ownerEmail: creatorUsr?.email ?? "",
+      memberCount: db.memberships.filter((m) => m.organization_id === o.id).length,
+      linkCount: oLinks.length,
+      threadCount: db.threads.filter((t) => oLinkIds.has(t.link_id)).length,
+      createdAt: o.created_at,
+    };
+  });
+
+  return { accounts, organizations };
+}
+
+export async function adminApplyLocalAccountChange(input: {
+  targetUserId: string;
+  plan?: string | undefined;
+  grantRole?: "admin" | "moderator" | null | undefined;
+  revokeRole?: "admin" | "moderator" | null | undefined;
+}) {
+  const db = await readLocalDb();
+  if (input.plan) {
+    const prof = db.profiles.find((p) => p.id === input.targetUserId);
+    if (prof) prof.plan = input.plan;
+  }
+  if (input.grantRole) {
+    const exists = db.roles.some(
+      (r) => r.user_id === input.targetUserId && r.role === input.grantRole,
+    );
+    if (!exists) {
+      db.roles.push({ user_id: input.targetUserId, role: input.grantRole });
+    }
+  }
+  if (input.revokeRole) {
+    db.roles = db.roles.filter(
+      (r) => !(r.user_id === input.targetUserId && r.role === input.revokeRole),
+    );
+  }
+  await persistLocalDb(db);
 }

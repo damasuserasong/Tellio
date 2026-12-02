@@ -25,17 +25,26 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { generateQrFn, getOwnerDashboardFn, saveLinkFn, setLinkStatusFn } from "@/lib/tellio-api";
+import {
+  generateQrFn,
+  getOwnerDashboardFn,
+  getPublicCatalogFn,
+  saveLinkFn,
+  setLinkStatusFn,
+} from "@/lib/tellio-api";
 import { downloadTextFile } from "@/lib/tellio-client-auth";
 import {
-  TIER_CAPABILITIES,
+  DEFAULT_PLATFORM_PLANS,
+  findEntitlementsForPlan,
+  type PlanPackageRecord,
+} from "@/lib/tellio-cms-defaults";
+import {
   normalizeSlug,
   pickRandomPrompt,
   type AccessMode,
   type FeedVisibility,
   type IdentityMode,
   type LinkType,
-  type PlanTier,
 } from "@/lib/tellio-rules";
 
 export const Route = createFileRoute("/app/links")({
@@ -66,6 +75,9 @@ function LinksStudioPage() {
   const [autoPauseLimit, setAutoPauseLimit] = React.useState(60);
   const [saving, setSaving] = React.useState(false);
 
+  const [catalogPlans, setCatalogPlans] =
+    React.useState<PlanPackageRecord[]>(DEFAULT_PLATFORM_PLANS);
+  const [cmsPrompts, setCmsPrompts] = React.useState<string[]>([]);
   const [qrModal, setQrModal] = React.useState<{
     title: string;
     url: string;
@@ -73,9 +85,21 @@ function LinksStudioPage() {
     pngDataUrl: string;
   } | null>(null);
 
+  const rollCmsPrompt = React.useCallback(
+    (current?: string) => {
+      if (cmsPrompts.length === 0) return pickRandomPrompt(current);
+      const candidates = cmsPrompts.filter((p) => p !== current);
+      const pool = candidates.length > 0 ? candidates : cmsPrompts;
+      return pool[Math.floor(Math.random() * pool.length)] ?? pickRandomPrompt(current);
+    },
+    [cmsPrompts],
+  );
+
   const refresh = React.useCallback(async () => {
-    const d = await getOwnerDashboardFn();
+    const [d, c] = await Promise.all([getOwnerDashboardFn(), getPublicCatalogFn()]);
     setDashboard(d);
+    if (c.plans.length > 0) setCatalogPlans(c.plans);
+    setCmsPrompts(c.prompts.map((p) => p.text));
   }, []);
 
   React.useEffect(() => {
@@ -86,7 +110,7 @@ function LinksStudioPage() {
     setEditingId(undefined);
     setTitle("Ask me anything");
     setSlug(`link-${Math.floor(100 + Math.random() * 900)}`);
-    setPrompt(pickRandomPrompt());
+    setPrompt(rollCmsPrompt());
     setType("private_threads");
     setAccess("open");
     setFeedVisibility("owner_only");
@@ -151,8 +175,8 @@ function LinksStudioPage() {
     return <div className="p-8 text-sm text-muted-foreground">Loading links...</div>;
   }
 
-  const plan = (dashboard.viewer.profile.plan || "free") as PlanTier;
-  const caps = TIER_CAPABILITIES[plan];
+  const plan = dashboard.viewer.profile.plan || "free";
+  const caps = findEntitlementsForPlan(catalogPlans, plan);
   const handle = dashboard.viewer.profile.handle || "owner";
 
   return (
@@ -161,7 +185,8 @@ function LinksStudioPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">Links & QR Studio</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure private thread links, curated Q&A feeds, moderation filters, and QR posters.
+            Configure private thread links, curated Q&A feeds, moderation filters, and QR posters (
+            {dashboard.links.length}/{caps.maxPersonalLinks} links used on {plan}).
           </p>
         </div>
         <Button type="button" onClick={openNewLinkEditor}>
@@ -312,7 +337,7 @@ function LinksStudioPage() {
                 <Label>Prompt shown to respondents</Label>
                 <button
                   type="button"
-                  onClick={() => setPrompt((cur) => pickRandomPrompt(cur))}
+                  onClick={() => setPrompt((cur) => rollCmsPrompt(cur))}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-brand-teal-deep"
                 >
                   <Dices className="size-3.5" /> Roll dice

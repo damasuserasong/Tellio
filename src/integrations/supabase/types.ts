@@ -336,6 +336,213 @@ export type Database = {
         };
         Relationships: [];
       };
+      platform_audit_logs: {
+        Row: {
+          action: string;
+          actor_label: string;
+          actor_user_id: string | null;
+          created_at: string;
+          id: string;
+          metadata: Json;
+          section: string;
+          summary: string;
+        };
+        Insert: {
+          action: string;
+          actor_label?: string;
+          actor_user_id?: string | null;
+          created_at?: string;
+          id?: string;
+          metadata?: Json;
+          section: string;
+          summary: string;
+        };
+        Update: {
+          action?: string;
+          actor_label?: string;
+          actor_user_id?: string | null;
+          created_at?: string;
+          id?: string;
+          metadata?: Json;
+          section?: string;
+          summary?: string;
+        };
+        Relationships: [];
+      };
+      platform_legal_docs: {
+        Row: {
+          effective_date: string;
+          sections: Json;
+          slug: string;
+          subtitle: string;
+          title: string;
+          updated_at: string;
+          version: string;
+        };
+        Insert: {
+          effective_date?: string;
+          sections?: Json;
+          slug: string;
+          subtitle?: string;
+          title: string;
+          updated_at?: string;
+          version?: string;
+        };
+        Update: {
+          effective_date?: string;
+          sections?: Json;
+          slug?: string;
+          subtitle?: string;
+          title?: string;
+          updated_at?: string;
+          version?: string;
+        };
+        Relationships: [];
+      };
+      platform_plans: {
+        Row: {
+          badge_text: string | null;
+          cta_label: string;
+          entitlements: Json;
+          id: string;
+          is_highlighted: boolean;
+          is_public: boolean;
+          marketing_features: Json;
+          name: string;
+          paystack_plan_monthly: string | null;
+          paystack_plan_yearly: string | null;
+          price_ghs_monthly: number;
+          price_ghs_yearly: number;
+          price_usd_monthly: number;
+          price_usd_yearly: number;
+          sort_order: number;
+          stripe_price_monthly: string | null;
+          stripe_price_yearly: string | null;
+          tagline: string;
+          updated_at: string;
+        };
+        Insert: {
+          badge_text?: string | null;
+          cta_label?: string;
+          entitlements?: Json;
+          id: string;
+          is_highlighted?: boolean;
+          is_public?: boolean;
+          marketing_features?: Json;
+          name: string;
+          paystack_plan_monthly?: string | null;
+          paystack_plan_yearly?: string | null;
+          price_ghs_monthly?: number;
+          price_ghs_yearly?: number;
+          price_usd_monthly?: number;
+          price_usd_yearly?: number;
+          sort_order?: number;
+          stripe_price_monthly?: string | null;
+          stripe_price_yearly?: string | null;
+          tagline?: string;
+          updated_at?: string;
+        };
+        Update: {
+          badge_text?: string | null;
+          cta_label?: string;
+          entitlements?: Json;
+          id?: string;
+          is_highlighted?: boolean;
+          is_public?: boolean;
+          marketing_features?: Json;
+          name?: string;
+          paystack_plan_monthly?: string | null;
+          paystack_plan_yearly?: string | null;
+          price_ghs_monthly?: number;
+          price_ghs_yearly?: number;
+          price_usd_monthly?: number;
+          price_usd_yearly?: number;
+          sort_order?: number;
+          stripe_price_monthly?: string | null;
+          stripe_price_yearly?: string | null;
+          tagline?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      platform_prompts: {
+        Row: {
+          active: boolean;
+          category: string;
+          created_at: string;
+          id: string;
+          sort_order: number;
+          text: string;
+        };
+        Insert: {
+          active?: boolean;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          sort_order?: number;
+          text: string;
+        };
+        Update: {
+          active?: boolean;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          sort_order?: number;
+          text?: string;
+        };
+        Relationships: [];
+      };
+      platform_settings: {
+        Row: {
+          announcement_enabled: boolean;
+          announcement_link_label: string;
+          announcement_link_url: string;
+          announcement_text: string;
+          global_blocked_keywords: string[];
+          helplines: Json;
+          hero_badge: string;
+          hero_headline_accent: string;
+          hero_headline_prefix: string;
+          hero_subheadline: string;
+          key: string;
+          rate_limit_device_5m: number;
+          rate_limit_ip_5m: number;
+          updated_at: string;
+        };
+        Insert: {
+          announcement_enabled?: boolean;
+          announcement_link_label?: string;
+          announcement_link_url?: string;
+          announcement_text?: string;
+          global_blocked_keywords?: string[];
+          helplines?: Json;
+          hero_badge?: string;
+          hero_headline_accent?: string;
+          hero_headline_prefix?: string;
+          hero_subheadline?: string;
+          key?: string;
+          rate_limit_device_5m?: number;
+          rate_limit_ip_5m?: number;
+          updated_at?: string;
+        };
+        Update: {
+          announcement_enabled?: boolean;
+          announcement_link_label?: string;
+          announcement_link_url?: string;
+          announcement_text?: string;
+          global_blocked_keywords?: string[];
+          helplines?: Json;
+          hero_badge?: string;
+          hero_headline_accent?: string;
+          hero_headline_prefix?: string;
+          hero_subheadline?: string;
+          key?: string;
+          rate_limit_device_5m?: number;
+          rate_limit_ip_5m?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           age_confirmed: boolean;

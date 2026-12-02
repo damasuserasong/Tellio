@@ -4,14 +4,14 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { useThemeAndPwa } from "@/components/pwa/ThemeAndPwaProvider";
+import { BillingPanel, PushPanel } from "@/components/settings/BillingAndPush";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { BillingPanel, PushPanel } from "@/components/settings/BillingAndPush";
 import { Textarea } from "@/components/ui/textarea";
-import { getViewerFn, updateOwnerSettingsFn } from "@/lib/tellio-api";
-import type { PlanTier } from "@/lib/tellio-rules";
+import { getPublicCatalogFn, getViewerFn, updateOwnerSettingsFn } from "@/lib/tellio-api";
+import { DEFAULT_PLATFORM_PLANS, type PlanPackageRecord } from "@/lib/tellio-cms-defaults";
 
 export const Route = createFileRoute("/app/settings")({
   head: () => ({
@@ -25,7 +25,9 @@ function OwnerSettingsPage() {
   const [displayName, setDisplayName] = React.useState("");
   const [bio, setBio] = React.useState("");
   const [themeColor, setThemeColor] = React.useState("#00C7B7");
-  const [plan, setPlan] = React.useState<PlanTier>("free");
+  const [plan, setPlan] = React.useState<string>("free");
+  const [availablePlans, setAvailablePlans] =
+    React.useState<PlanPackageRecord[]>(DEFAULT_PLATFORM_PLANS);
   const [pushEnabled, setPushEnabled] = React.useState(true);
   const [emailEnabled, setEmailEnabled] = React.useState(true);
   const [digestFrequency, setDigestFrequency] = React.useState<
@@ -40,13 +42,16 @@ function OwnerSettingsPage() {
       setDisplayName(v.profile.display_name);
       setBio(v.profile.bio);
       setThemeColor(v.profile.theme_color || "#00C7B7");
-      setPlan((v.profile.plan as PlanTier) || "free");
+      setPlan(v.profile.plan || "free");
       if (v.notificationPrefs) {
         setPushEnabled(v.notificationPrefs.push_enabled);
         setEmailEnabled(v.notificationPrefs.email_enabled);
         setDigestFrequency(v.notificationPrefs.digest_frequency);
         setShowMessagePreview(v.notificationPrefs.show_message_preview);
       }
+    });
+    void getPublicCatalogFn().then((c) => {
+      if (c.plans.length > 0) setAvailablePlans(c.plans);
     });
   }, []);
 
@@ -182,21 +187,16 @@ function OwnerSettingsPage() {
 
         <div className="space-y-4 rounded-2xl border border-border bg-card p-6">
           <div>
-            <h2 className="text-base font-bold">Your Plan</h2>
+            <h2 className="text-base font-bold">Your Package</h2>
             <p className="text-xs text-muted-foreground">
-              Switch tiers to test Personal, Pro, and Business capabilities. Production billing
-              connects via Paystack (cards & mobile money) and Stripe.
+              {import.meta.env.PROD
+                ? "Active subscription package managed via Paystack, Stripe, or Platform Admin."
+                : "Development sandbox: click any CMS package tier below and save to test its live capabilities."}
             </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            {(
-              [
-                { id: "free", title: "Personal (Free)", desc: "1 link, watermarked cards" },
-                { id: "pro", title: "Pro", desc: "15 links, approval mode, curated feeds, QR" },
-                { id: "business", title: "Business", desc: "Team workspaces, forms, analytics" },
-              ] as const
-            ).map((p) => {
+            {availablePlans.map((p) => {
               const active = plan === p.id;
               return (
                 <button
@@ -212,10 +212,10 @@ function OwnerSettingsPage() {
                   }
                 >
                   <div className="flex items-center justify-between text-sm font-bold">
-                    <span>{p.title}</span>
+                    <span>{p.name}</span>
                     {active && <Check className="size-4 text-brand-teal-deep" />}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{p.desc}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{p.tagline}</p>
                 </button>
               );
             })}
