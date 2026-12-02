@@ -25,6 +25,8 @@ import { Route as AppInboxRouteImport } from './routes/app/inbox'
 import { Route as AppLinksRouteImport } from './routes/app/links'
 import { Route as AppSettingsRouteImport } from './routes/app/settings'
 import { Route as TSecretRouteImport } from './routes/t/$secret'
+import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks/paystack'
+import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as AppOrgOrgSlugRouteImport } from './routes/app/org/$orgSlug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -107,6 +109,16 @@ const TSecretRoute = TSecretRouteImport.update({
   path: '/t/$secret',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhooksPaystackRoute = ApiWebhooksPaystackRouteImport.update({
+  id: '/api/webhooks/paystack',
+  path: '/api/webhooks/paystack',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksStripeRoute = ApiWebhooksStripeRouteImport.update({
+  id: '/api/webhooks/stripe',
+  path: '/api/webhooks/stripe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppOrgOrgSlugRoute = AppOrgOrgSlugRouteImport.update({
   id: '/org/$orgSlug',
   path: '/org/$orgSlug',
@@ -130,6 +142,8 @@ export interface FileRoutesByFullPath {
   '/t/$secret': typeof TSecretRoute
   '/$handle/': typeof HandleIndexRoute
   '/app/': typeof AppIndexRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRoutesByTo {
@@ -148,6 +162,8 @@ export interface FileRoutesByTo {
   '/t/$secret': typeof TSecretRoute
   '/$handle': typeof HandleIndexRoute
   '/app': typeof AppIndexRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRoutesById {
@@ -168,6 +184,8 @@ export interface FileRoutesById {
   '/t/$secret': typeof TSecretRoute
   '/$handle/': typeof HandleIndexRoute
   '/app/': typeof AppIndexRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/app/org/$orgSlug': typeof AppOrgOrgSlugRoute
 }
 export interface FileRouteTypes {
@@ -189,6 +207,8 @@ export interface FileRouteTypes {
     | '/t/$secret'
     | '/$handle/'
     | '/app/'
+    | '/api/webhooks/paystack'
+    | '/api/webhooks/stripe'
     | '/app/org/$orgSlug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -207,6 +227,8 @@ export interface FileRouteTypes {
     | '/t/$secret'
     | '/$handle'
     | '/app'
+    | '/api/webhooks/paystack'
+    | '/api/webhooks/stripe'
     | '/app/org/$orgSlug'
   id:
     | '__root__'
@@ -226,6 +248,8 @@ export interface FileRouteTypes {
     | '/t/$secret'
     | '/$handle/'
     | '/app/'
+    | '/api/webhooks/paystack'
+    | '/api/webhooks/stripe'
     | '/app/org/$orgSlug'
   fileRoutesById: FileRoutesById
 }
@@ -241,6 +265,8 @@ export interface RootRouteChildren {
   HandleSlugRoute: typeof HandleSlugRoute
   TSecretRoute: typeof TSecretRoute
   HandleIndexRoute: typeof HandleIndexRoute
+  ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
+  ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -357,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TSecretRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/paystack': {
+      id: '/api/webhooks/paystack'
+      path: '/api/webhooks/paystack'
+      fullPath: '/api/webhooks/paystack'
+      preLoaderRoute: typeof ApiWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/stripe': {
+      id: '/api/webhooks/stripe'
+      path: '/api/webhooks/stripe'
+      fullPath: '/api/webhooks/stripe'
+      preLoaderRoute: typeof ApiWebhooksStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/org/$orgSlug': {
       id: '/app/org/$orgSlug'
       path: '/org/$orgSlug'
@@ -399,6 +439,8 @@ const rootRouteChildren: RootRouteChildren = {
   HandleSlugRoute: HandleSlugRoute,
   TSecretRoute: TSecretRoute,
   HandleIndexRoute: HandleIndexRoute,
+  ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
+  ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

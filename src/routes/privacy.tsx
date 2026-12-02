@@ -6,7 +6,10 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — Tellio" },
-      { name: "description", content: "How Tellio handles owner, organization, and respondent data." },
+      {
+        name: "description",
+        content: "How Tellio handles owner, organization, and respondent data.",
+      },
     ],
   }),
   component: PrivacyPage,
@@ -28,10 +31,12 @@ function PrivacyPage() {
 
         <div className="mt-8 space-y-8 text-sm leading-relaxed text-muted-foreground">
           <section>
-            <h2 className="text-lg font-bold text-foreground">1. Account Holders (Owners & Teams)</h2>
+            <h2 className="text-lg font-bold text-foreground">
+              1. Account Holders (Owners & Teams)
+            </h2>
             <p className="mt-2">
-              Accounts exist solely for link owners and Business workspace members. When you sign up,
-              we store your email address, password hash (when password login is used), public
+              Accounts exist solely for link owners and Business workspace members. When you sign
+              up, we store your email address, password hash (when password login is used), public
               handle, display name, optional bio and avatar, notification preferences, and workspace
               role memberships.
             </p>

@@ -36,9 +36,8 @@ export const checkHandleFn = createServerFn({ method: "GET", strict: false })
   .validator((input: { handle: string }) => input)
   .handler(async ({ data }) => {
     const req = getRequest();
-    const { checkHandleAvailability, resolveActorFromHeaders } = await import(
-      "./tellio-store.server"
-    );
+    const { checkHandleAvailability, resolveActorFromHeaders } =
+      await import("./tellio-store.server");
     const actor = await resolveActorFromHeaders(req.headers);
     return checkHandleAvailability(data.handle, actor?.userId);
   });
@@ -269,14 +268,7 @@ export const updateMessageControlsFn = createServerFn({ method: "POST", strict: 
   .validator(
     (input: {
       messageId: string;
-      action:
-        | "approve"
-        | "hide"
-        | "publish"
-        | "unpublish"
-        | "pin"
-        | "unpin"
-        | "toggle_answered";
+      action: "approve" | "hide" | "publish" | "unpublish" | "pin" | "unpin" | "toggle_answered";
     }) => input,
   )
   .handler(async ({ data }) => {
@@ -314,12 +306,7 @@ export const updateOwnerSettingsFn = createServerFn({ method: "POST", strict: fa
 
 export const createOrganizationFn = createServerFn({ method: "POST", strict: false })
   .validator(
-    (input: {
-      name: string;
-      slug: string;
-      brandColor: string;
-      welcomeMessage: string;
-    }) => input,
+    (input: { name: string; slug: string; brandColor: string; welcomeMessage: string }) => input,
   )
   .handler(async ({ data }) => {
     const req = getRequest();
@@ -400,4 +387,40 @@ export const resolveAdminReportFn = createServerFn({ method: "POST", strict: fal
     const req = getRequest();
     const { resolvePlatformReport } = await import("./tellio-store.server");
     return resolvePlatformReport(req.headers, data);
+  });
+
+export const startCheckoutFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { provider: "paystack" | "stripe"; plan: "pro" | "business" }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { resolveActorFromHeaders } = await import("./tellio-store.server");
+    const actor = await resolveActorFromHeaders(req.headers);
+    if (!actor) throw new Error("Unauthorized");
+    const { createCheckoutSession } = await import("./tellio-billing.server");
+    return createCheckoutSession({ ...data, userId: actor.userId, email: actor.email });
+  });
+
+export const getBillingProvidersFn = createServerFn({ method: "GET", strict: false }).handler(
+  async () => {
+    const { getConfiguredProviders } = await import("./tellio-billing.server");
+    return getConfiguredProviders();
+  },
+);
+
+export const savePushSubscriptionFn = createServerFn({ method: "POST", strict: false })
+  .validator(
+    (input: { endpoint: string; p256dh: string; auth: string; userAgent: string }) => input,
+  )
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { savePushSubscription } = await import("./tellio-store.server");
+    return savePushSubscription(req.headers, data);
+  });
+
+export const removePushSubscriptionFn = createServerFn({ method: "POST", strict: false })
+  .validator((input: { endpoint: string }) => input)
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const { removePushSubscription } = await import("./tellio-store.server");
+    return removePushSubscription(req.headers, data.endpoint);
   });

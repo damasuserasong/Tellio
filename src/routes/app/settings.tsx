@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { BillingPanel, PushPanel } from "@/components/settings/BillingAndPush";
 import { Textarea } from "@/components/ui/textarea";
 import { getViewerFn, updateOwnerSettingsFn } from "@/lib/tellio-api";
 import type { PlanTier } from "@/lib/tellio-rules";
@@ -166,7 +167,12 @@ function OwnerSettingsPage() {
 
           {canInstallPwa && (
             <div className="pt-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => void promptInstall()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void promptInstall()}
+              >
                 <Download className="size-3.5" />
                 Install Tellio PWA to Device
               </Button>
@@ -176,7 +182,7 @@ function OwnerSettingsPage() {
 
         <div className="space-y-4 rounded-2xl border border-border bg-card p-6">
           <div>
-            <h2 className="text-base font-bold">Plan Tier (Pilot & Paystack / Stripe Ready)</h2>
+            <h2 className="text-base font-bold">Your Plan</h2>
             <p className="text-xs text-muted-foreground">
               Switch tiers to test Personal, Pro, and Business capabilities. Production billing
               connects via Paystack (cards & mobile money) and Stripe.
@@ -196,7 +202,9 @@ function OwnerSettingsPage() {
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => setPlan(p.id)}
+                  onClick={() => {
+                    if (!import.meta.env.PROD) setPlan(p.id);
+                  }}
                   className={
                     active
                       ? "rounded-xl border-2 border-brand-teal bg-accent/45 p-3.5 text-left"
@@ -213,6 +221,9 @@ function OwnerSettingsPage() {
             })}
           </div>
         </div>
+
+        <PushPanel />
+        <BillingPanel plan={plan} />
 
         <div className="flex justify-end">
           <Button type="submit" size="lg" disabled={saving}>

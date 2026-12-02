@@ -1,5 +1,15 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Copy, Dices, Download, ExternalLink, Pause, Play, Plus, QrCode, Settings2 } from "lucide-react";
+import {
+  Copy,
+  Dices,
+  Download,
+  ExternalLink,
+  Pause,
+  Play,
+  Plus,
+  QrCode,
+  Settings2,
+} from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -15,12 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  generateQrFn,
-  getOwnerDashboardFn,
-  saveLinkFn,
-  setLinkStatusFn,
-} from "@/lib/tellio-api";
+import { generateQrFn, getOwnerDashboardFn, saveLinkFn, setLinkStatusFn } from "@/lib/tellio-api";
 import { downloadTextFile } from "@/lib/tellio-client-auth";
 import {
   TIER_CAPABILITIES,
@@ -41,9 +46,9 @@ export const Route = createFileRoute("/app/links")({
 });
 
 function LinksStudioPage() {
-  const [dashboard, setDashboard] = React.useState<
-    Awaited<ReturnType<typeof getOwnerDashboardFn>> | null
-  >(null);
+  const [dashboard, setDashboard] = React.useState<Awaited<
+    ReturnType<typeof getOwnerDashboardFn>
+  > | null>(null);
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | undefined>(undefined);
   const [title, setTitle] = React.useState("Send me a message");
@@ -188,7 +193,9 @@ function LinksStudioPage() {
                     </div>
                     <p className="mt-0.5 font-ui text-xs text-muted-foreground">
                       /{handle}/{l.slug} •{" "}
-                      {l.type === "group_feed" ? `Group Feed (${l.feed_visibility})` : `Private Threads (${l.access})`}
+                      {l.type === "group_feed"
+                        ? `Group Feed (${l.feed_visibility})`
+                        : `Private Threads (${l.access})`}
                     </p>
                   </div>
                 </div>

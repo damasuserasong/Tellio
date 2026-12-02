@@ -110,7 +110,9 @@ export function SiteFooter() {
               with honest privacy guarantees and zero fake messages.
             </p>
             <p className="mt-4 text-xs text-surface-dark-muted">
-              A product of <strong className="text-surface-dark-foreground">Erasong Technologies</strong> • mitellio.com
+              A product of{" "}
+              <strong className="text-surface-dark-foreground">Erasong Technologies</strong> •
+              mitellio.com
             </p>
           </div>
 

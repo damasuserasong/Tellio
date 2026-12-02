@@ -22,7 +22,9 @@ function NotFoundComponent() {
         <div className="mb-6 flex justify-center">
           <TellioLogo tone="dark" size="md" />
         </div>
-        <p className="text-xs font-bold tracking-widest text-brand-teal uppercase">404 • Not Found</p>
+        <p className="text-xs font-bold tracking-widest text-brand-teal uppercase">
+          404 • Not Found
+        </p>
         <h1 className="mt-2 text-2xl font-bold text-surface-dark-foreground">
           This link or page doesn't exist
         </h1>
@@ -139,7 +141,10 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-background text-foreground antialiased"
+      >
         {children}
         <Scripts />
       </body>

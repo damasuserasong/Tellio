@@ -40,6 +40,7 @@ import {
   updateThreadControlsFn,
 } from "@/lib/tellio-api";
 import { downloadSvgAsPng, downloadTextFile } from "@/lib/tellio-client-auth";
+import { useRealtimeRefresh } from "@/lib/use-realtime-refresh";
 import { TIER_CAPABILITIES, buildReplyShareCardSvg, type PlanTier } from "@/lib/tellio-rules";
 
 export const Route = createFileRoute("/app/inbox")({
@@ -52,9 +53,9 @@ export const Route = createFileRoute("/app/inbox")({
 type InboxFilter = "all" | "unread" | "pending" | "feeds" | "pinned";
 
 function OwnerInboxPage() {
-  const [dashboard, setDashboard] = React.useState<
-    Awaited<ReturnType<typeof getOwnerDashboardFn>> | null
-  >(null);
+  const [dashboard, setDashboard] = React.useState<Awaited<
+    ReturnType<typeof getOwnerDashboardFn>
+  > | null>(null);
   const [filter, setFilter] = React.useState<InboxFilter>("all");
   const [search, setSearch] = React.useState("");
   const [selectedThreadId, setSelectedThreadId] = React.useState<string | null>(null);
@@ -84,11 +85,13 @@ function OwnerInboxPage() {
     }
   }, [selectedThreadId]);
 
+  const realtimeLive = useRealtimeRefresh(["messages", "threads"], () => void refresh());
+
   React.useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 8000);
+    const timer = setInterval(() => void refresh(), realtimeLive ? 30000 : 8000);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, realtimeLive]);
 
   const filteredThreads = React.useMemo(() => {
     if (!dashboard) return [];
@@ -439,7 +442,9 @@ function OwnerInboxPage() {
                         });
                         await refresh();
                         toast.success(
-                          activeThread.senderBlocked ? "Sender unblocked" : "Sender blocked on this link",
+                          activeThread.senderBlocked
+                            ? "Sender unblocked"
+                            : "Sender blocked on this link",
                         );
                       }}
                     >

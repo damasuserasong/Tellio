@@ -206,8 +206,16 @@
   background-color: var(--surface-dark);
   color: var(--surface-dark-foreground);
   background-image:
-    radial-gradient(60% 55% at 82% 14%, color-mix(in oklab, var(--brand-teal) 18%, transparent), transparent 70%),
-    radial-gradient(45% 45% at 12% 88%, color-mix(in oklab, var(--brand-aqua) 11%, transparent), transparent 70%);
+    radial-gradient(
+      60% 55% at 82% 14%,
+      color-mix(in oklab, var(--brand-teal) 18%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 45% at 12% 88%,
+      color-mix(in oklab, var(--brand-aqua) 11%, transparent),
+      transparent 70%
+    );
 }
 
 @utility bubble-dots {

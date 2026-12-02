@@ -177,7 +177,9 @@ function LandingPage() {
 
                 <div className="mt-5 rounded-xl border border-surface-dark-border bg-surface-dark p-4">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-brand-teal">Owner sees: {activeDemo.senderLabel}</span>
+                    <span className="font-bold text-brand-teal">
+                      Owner sees: {activeDemo.senderLabel}
+                    </span>
                     <span className="font-ui text-surface-dark-muted">Just now</span>
                   </div>
                   <p className="mt-1 text-[11px] text-surface-dark-muted">{activeDemo.subtitle}</p>
@@ -190,7 +192,8 @@ function LandingPage() {
                   <div className="flex items-start gap-2">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-brand-teal" />
                     <p className="text-surface-dark-muted">
-                      <strong className="text-surface-dark-foreground">Logged:</strong> {activeDemo.stored}
+                      <strong className="text-surface-dark-foreground">Logged:</strong>{" "}
+                      {activeDemo.stored}
                     </p>
                   </div>
                   <div className="flex items-start gap-2">
@@ -422,10 +425,12 @@ function LandingPage() {
                   <Check className="size-4 text-brand-teal-deep" /> 1 public shareable link
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> 1-on-1 private threads & owner feed
+                  <Check className="size-4 text-brand-teal-deep" /> 1-on-1 private threads & owner
+                  feed
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Anonymous, chosen name & real name
+                  <Check className="size-4 text-brand-teal-deep" /> Anonymous, chosen name & real
+                  name
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4 text-brand-teal-deep" /> Two-way replies & recovery codes
@@ -451,13 +456,16 @@ function LandingPage() {
                   <Check className="size-4 text-brand-teal-deep" /> Up to 15 links per profile
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Approval-first & Named-only modes
+                  <Check className="size-4 text-brand-teal-deep" /> Approval-first & Named-only
+                  modes
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Curated public Q&A feed publishing
+                  <Check className="size-4 text-brand-teal-deep" /> Curated public Q&A feed
+                  publishing
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal-deep" /> Custom brand colors & unwatermarked cards
+                  <Check className="size-4 text-brand-teal-deep" /> Custom brand colors &
+                  unwatermarked cards
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4 text-brand-teal-deep" /> Downloadable SVG & PNG QR codes
@@ -476,19 +484,22 @@ function LandingPage() {
               <p className="mt-4 text-3xl font-extrabold text-brand-teal">Workspace</p>
               <ul className="mt-6 flex-1 space-y-2.5 text-sm text-surface-dark-muted">
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Unlimited department, branch & event QR links
+                  <Check className="size-4 text-brand-teal" /> Unlimited department, branch & event
+                  QR links
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4 text-brand-teal" /> Team inbox (Admin, Responder, Viewer)
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Structured forms (ratings, choices, text)
+                  <Check className="size-4 text-brand-teal" /> Structured forms (ratings, choices,
+                  text)
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4 text-brand-teal" /> Urgent keyword escalation alerts
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="size-4 text-brand-teal" /> Analytics, audited CSV export & audit trail
+                  <Check className="size-4 text-brand-teal" /> Analytics, audited CSV export & audit
+                  trail
                 </li>
               </ul>
               <Button asChild className="mt-8 w-full font-semibold">

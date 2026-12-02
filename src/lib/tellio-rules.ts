@@ -17,17 +17,73 @@ export interface StructuredFormField {
 export type StructuredFormAnswers = Record<string, string | number>;
 
 const ADJECTIVES = [
-  "Amber", "Azure", "Blue", "Bright", "Calm", "Cedar", "Clear", "Coral",
-  "Crisp", "Dusk", "Echo", "Fern", "Gold", "Harbor", "Indigo", "Ivory",
-  "Jade", "Kind", "Linen", "Maple", "Mint", "Misty", "Noble", "Olive",
-  "Pearl", "Pine", "Quiet", "River", "Sage", "Silver", "Sunny", "Teal",
+  "Amber",
+  "Azure",
+  "Blue",
+  "Bright",
+  "Calm",
+  "Cedar",
+  "Clear",
+  "Coral",
+  "Crisp",
+  "Dusk",
+  "Echo",
+  "Fern",
+  "Gold",
+  "Harbor",
+  "Indigo",
+  "Ivory",
+  "Jade",
+  "Kind",
+  "Linen",
+  "Maple",
+  "Mint",
+  "Misty",
+  "Noble",
+  "Olive",
+  "Pearl",
+  "Pine",
+  "Quiet",
+  "River",
+  "Sage",
+  "Silver",
+  "Sunny",
+  "Teal",
 ] as const;
 
 const ANIMALS = [
-  "Badger", "Crane", "Deer", "Dove", "Eagle", "Falcon", "Finch", "Fox",
-  "Gecko", "Hawk", "Heron", "Ibex", "Jay", "Kestrel", "Koala", "Lark",
-  "Lemur", "Lynx", "Marten", "Newt", "Oriole", "Osprey", "Otter", "Owl",
-  "Panda", "Puffin", "Quail", "Robin", "Seal", "Swift", "Tern", "Wren",
+  "Badger",
+  "Crane",
+  "Deer",
+  "Dove",
+  "Eagle",
+  "Falcon",
+  "Finch",
+  "Fox",
+  "Gecko",
+  "Hawk",
+  "Heron",
+  "Ibex",
+  "Jay",
+  "Kestrel",
+  "Koala",
+  "Lark",
+  "Lemur",
+  "Lynx",
+  "Marten",
+  "Newt",
+  "Oriole",
+  "Osprey",
+  "Otter",
+  "Owl",
+  "Panda",
+  "Puffin",
+  "Quail",
+  "Robin",
+  "Seal",
+  "Swift",
+  "Tern",
+  "Wren",
 ] as const;
 
 export const PROMPT_TEMPLATES = [
@@ -140,7 +196,10 @@ export function isValidSlug(slug: string): boolean {
 }
 
 export function normalizeRecoveryCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
 }
 
 export function formatIdentityLabel(
@@ -187,9 +246,7 @@ const SELF_HARM_PATTERNS = [
   /\b(kill myself|end my life|suicide|suicidal|want to die|self[- ]?harm|hurt myself)\b/i,
 ];
 
-const SEVERE_TOXICITY_PATTERNS = [
-  /\b(i will kill you|doxx you|swat you|bomb threat)\b/i,
-];
+const SEVERE_TOXICITY_PATTERNS = [/\b(i will kill you|doxx you|swat you|bomb threat)\b/i];
 
 export function containsSelfHarmSignal(body: string): boolean {
   return SELF_HARM_PATTERNS.some((re) => re.test(body));
@@ -233,10 +290,15 @@ export function suggestCategoryByKeywords<T extends { id: string; keywords: stri
   return null;
 }
 
-export function matchEscalationRules<T extends { id: string; name: string; active: boolean; keywords: string[]; notify_emails: string[] }>(
-  body: string,
-  rules: T[],
-): T[] {
+export function matchEscalationRules<
+  T extends {
+    id: string;
+    name: string;
+    active: boolean;
+    keywords: string[];
+    notify_emails: string[];
+  },
+>(body: string, rules: T[]): T[] {
   const lower = body.toLowerCase();
   return rules.filter((rule) => {
     if (!rule.active) return false;

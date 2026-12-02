@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { getPublicSenderFn, sendRespondentMessageFn } from "@/lib/tellio-api";
 import {
   pickRandomPrompt,
@@ -86,6 +87,8 @@ function PublicSenderPage() {
   );
   const [formAnswers, setFormAnswers] = React.useState<StructuredFormAnswers>({});
   const [challengeAnswer, setChallengeAnswer] = React.useState("");
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const [turnstileNonce, setTurnstileNonce] = React.useState(0);
   const [sending, setSending] = React.useState(false);
 
   const [receipt, setReceipt] = React.useState<{
@@ -107,8 +110,11 @@ function PublicSenderPage() {
           Link not found
         </h1>
         <p className="mt-2 max-w-md text-sm text-surface-dark-muted">
-          We couldn't find <code className="text-brand-aqua">@{params.handle}/{params.slug}</code>.
-          The owner may have renamed or deleted this link.
+          We couldn't find{" "}
+          <code className="text-brand-aqua">
+            @{params.handle}/{params.slug}
+          </code>
+          . The owner may have renamed or deleted this link.
         </p>
         <Button asChild className="mt-6">
           <Link to="/">Go to Tellio</Link>
@@ -136,6 +142,7 @@ function PublicSenderPage() {
           formAnswers,
           challengeToken: challenge.token,
           challengeAnswer,
+          turnstileResponse: turnstileToken || undefined,
           idempotencyKey,
         },
       });
@@ -148,6 +155,8 @@ function PublicSenderPage() {
       toast.error(err instanceof Error ? err.message : "Failed to send message");
     } finally {
       setSending(false);
+      setTurnstileToken("");
+      setTurnstileNonce((n) => n + 1);
     }
   }
 
@@ -167,11 +176,17 @@ function PublicSenderPage() {
             <TellioLogo size="sm" />
           </Link>
           <div className="flex items-center gap-3 text-xs font-medium">
-            <Link to="/recover" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+              to="/recover"
+              className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+            >
               <KeyRound className="size-3.5 text-brand-teal-deep" />
               Have a code?
             </Link>
-            <Link to="/anonymity" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+              to="/anonymity"
+              className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+            >
               <ShieldCheck className="size-3.5 text-brand-teal-deep" />
               Privacy Guarantee
             </Link>
@@ -578,7 +593,22 @@ function PublicSenderPage() {
               </div>
             )}
 
-            <Button type="submit" size="xl" className="w-full" disabled={sending || !body.trim()}>
+            {challenge.mode === "turnstile" && challenge.turnstileSiteKey && (
+              <TurnstileWidget
+                siteKey={challenge.turnstileSiteKey}
+                onToken={setTurnstileToken}
+                resetNonce={turnstileNonce}
+              />
+            )}
+
+            <Button
+              type="submit"
+              size="xl"
+              className="w-full"
+              disabled={
+                sending || !body.trim() || (challenge.mode === "turnstile" && !turnstileToken)
+              }
+            >
               <Send className="size-4" />
               {sending
                 ? "Sending securely..."

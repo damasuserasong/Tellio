@@ -12,6 +12,7 @@ import {
   getPrivateThreadFn,
   replyPrivateThreadFn,
 } from "@/lib/tellio-api";
+import { useRealtimeRefresh } from "@/lib/use-realtime-refresh";
 
 export const Route = createFileRoute("/t/$secret")({
   loader: async ({ params }) => {
@@ -39,13 +40,19 @@ export function RespondentThreadConversation({
 }) {
   const [replyBody, setReplyBody] = React.useState("");
   const [sending, setSending] = React.useState(false);
+  const realtimeLive = useRealtimeRefresh(["messages", "threads"], () => {
+    void onRefresh();
+  });
 
   React.useEffect(() => {
-    const interval = setInterval(() => {
-      void onRefresh();
-    }, 8000);
+    const interval = setInterval(
+      () => {
+        void onRefresh();
+      },
+      realtimeLive ? 30000 : 8000,
+    );
     return () => clearInterval(interval);
-  }, [onRefresh]);
+  }, [onRefresh, realtimeLive]);
 
   async function handleSendReply(e: React.FormEvent) {
     e.preventDefault();

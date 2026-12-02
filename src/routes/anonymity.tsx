@@ -47,8 +47,8 @@ function AnonymityPage() {
             </h2>
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
               <li>
-                <strong className="text-foreground">Message body & timestamps:</strong> The text
-                and any optional structured form answers you submit.
+                <strong className="text-foreground">Message body & timestamps:</strong> The text and
+                any optional structured form answers you submit.
               </li>
               <li>
                 <strong className="text-foreground">Your chosen display mode:</strong> Either an
@@ -61,7 +61,9 @@ function AnonymityPage() {
                 alias on return visits without correlating you across different links or owners.
               </li>
               <li>
-                <strong className="text-foreground">Hashed thread secrets & rate-limit keys:</strong>{" "}
+                <strong className="text-foreground">
+                  Hashed thread secrets & rate-limit keys:
+                </strong>{" "}
                 One-way SHA-256 hashes of your private thread secret, recovery code, and short-lived
                 rate-limit buckets.
               </li>
@@ -80,8 +82,8 @@ function AnonymityPage() {
                 stored on message or thread rows.
               </li>
               <li>
-                <strong className="text-foreground">No device or browser fingerprinting:</strong>{" "}
-                We never store phone model, OS version, screen size, battery state, or GPS/city
+                <strong className="text-foreground">No device or browser fingerprinting:</strong> We
+                never store phone model, OS version, screen size, battery state, or GPS/city
                 location on respondent messages.
               </li>
               <li>
@@ -99,9 +101,10 @@ function AnonymityPage() {
         <section className="mt-10 rounded-2xl border border-border bg-secondary/40 p-6">
           <h2 className="text-lg font-bold">Continuity Without Accounts</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            When you start a private thread, Tellio generates a random secret link and an 8-character
-            recovery code (<code className="rounded bg-card px-1.5 py-0.5 font-ui text-xs">TL-XXXX-XXXX</code>
-            ) and shows them to you once. Only their SHA-256 hashes are saved in PostgreSQL, and
+            When you start a private thread, Tellio generates a random secret link and an
+            8-character recovery code (
+            <code className="rounded bg-card px-1.5 py-0.5 font-ui text-xs">TL-XXXX-XXXX</code>) and
+            shows them to you once. Only their SHA-256 hashes are saved in PostgreSQL, and
             column-level database permissions revoke read access on hash columns from authenticated
             owners. If you lose both your thread link and recovery code, the thread cannot be
             recovered by anyone — by design.

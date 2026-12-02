@@ -56,7 +56,11 @@ export async function downloadSvgAsPng(svgMarkup: string, filename: string) {
   }
 }
 
-export function downloadTextFile(content: string, filename: string, mime = "text/csv;charset=utf-8") {
+export function downloadTextFile(
+  content: string,
+  filename: string,
+  mime = "text/csv;charset=utf-8",
+) {
   if (typeof window === "undefined") return;
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);

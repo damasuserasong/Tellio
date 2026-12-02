@@ -153,7 +153,9 @@ function OnboardingPage() {
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <h1 className="text-2xl font-extrabold tracking-tight">Claim your public profile</h1>
+                <h1 className="text-2xl font-extrabold tracking-tight">
+                  Claim your public profile
+                </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Owners are publicly known on Tellio so respondents know exactly who they are
                   talking to.

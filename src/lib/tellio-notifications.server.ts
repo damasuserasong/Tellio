@@ -70,3 +70,33 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+export interface WebPushPayload {
+  title: string;
+  body: string;
+  url: string;
+}
+
+export async function sendWebPush(
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+  payload: WebPushPayload,
+): Promise<"sent" | "gone" | "failed" | "unconfigured"> {
+  const publicKey = process.env["VITE_VAPID_PUBLIC_KEY"]?.trim();
+  const privateKey = process.env["VAPID_PRIVATE_KEY"]?.trim();
+  if (!publicKey || !privateKey) return "unconfigured";
+
+  try {
+    const mod = await import("web-push");
+    const webpush = (mod as unknown as { default?: typeof mod }).default ?? mod;
+    webpush.setVapidDetails(
+      process.env["VAPID_SUBJECT"]?.trim() || "mailto:notifications@mitellio.com",
+      publicKey,
+      privateKey,
+    );
+    await webpush.sendNotification(subscription, JSON.stringify(payload));
+    return "sent";
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode;
+    return status === 404 || status === 410 ? "gone" : "failed";
+  }
+}

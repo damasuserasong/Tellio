@@ -39,7 +39,8 @@ export function ThemeAndPwaProvider({ children }: { children: React.ReactNode })
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const initial: ThemeMode = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
+      const initial: ThemeMode =
+        saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
       setThemeState(initial);
       document.documentElement.classList.toggle("dark", initial === "dark");
     } catch {
@@ -104,7 +105,15 @@ export function ThemeAndPwaProvider({ children }: { children: React.ReactNode })
       isStandalone,
       promptInstall,
     }),
-    [theme, toggleTheme, setTheme, deferredPrompt, isStandalone, isIosSafariNeedsInstall, promptInstall],
+    [
+      theme,
+      toggleTheme,
+      setTheme,
+      deferredPrompt,
+      isStandalone,
+      isIosSafariNeedsInstall,
+      promptInstall,
+    ],
   );
 
   return <ThemeAndPwaContext.Provider value={value}>{children}</ThemeAndPwaContext.Provider>;

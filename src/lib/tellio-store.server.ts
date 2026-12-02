@@ -13,7 +13,31 @@ import {
   verifyHumanChallenge,
   type HumanChallenge,
 } from "./tellio-crypto.server";
-import { dispatchOwnerNotification } from "./tellio-notifications.server";
+import { dispatchOwnerNotification, sendWebPush } from "./tellio-notifications.server";
+import {
+  pgCreateBusinessOrganization,
+  pgDeleteRespondentOwnMessage,
+  pgGetOrganizationSuiteData,
+  pgGetOwnerDashboardData,
+  pgGetPlatformAdminQueue,
+  pgGetPublicProfilePageData,
+  pgGetPublicSenderPageData,
+  pgGetRespondentPrivateThread,
+  pgManageOrganizationConfig,
+  pgMarkThreadRead,
+  pgPostOwnerOrMemberReply,
+  pgRemovePushSubscription,
+  pgReplyAsRespondentInThread,
+  pgResolvePlatformReport,
+  pgSaveOwnerLink,
+  pgSavePushSubscription,
+  pgSetLinkStatus,
+  pgSubmitAbuseReport,
+  pgSubmitRespondentMessage,
+  pgUpdateMessageControls,
+  pgUpdateOwnerSettings,
+  pgUpdateThreadControls,
+} from "./tellio-supabase-store.server";
 import {
   TIER_CAPABILITIES,
   containsSelfHarmSignal,
@@ -231,6 +255,17 @@ interface LocalDatabaseState {
   notification_prefs: NotificationPrefRecord[];
   rate_limit_events: Array<{ bucket_key: string; created_at: string }>;
   otp_codes: Array<{ email: string; codeHash: string; exp: number }>;
+  push_subscriptions?: PushSubscriptionRecord[];
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  user_agent: string;
+  created_at: string;
 }
 
 const LOCAL_DB_PATH = path.resolve(process.cwd(), ".data", "tellio-store.json");
@@ -466,7 +501,8 @@ async function buildInitialSeedState(): Promise<LocalDatabaseState> {
         form_id: null,
         slug: "honest-notes",
         title: "Honest feedback & 1-on-1 questions",
-        prompt: "What is one thing I could do better this month, or something you've wanted to ask?",
+        prompt:
+          "What is one thing I could do better this month, or something you've wanted to ask?",
         type: "private_threads",
         allowed_identities: ["anonymous", "pseudonym", "named"],
         access: "open",
@@ -485,7 +521,8 @@ async function buildInitialSeedState(): Promise<LocalDatabaseState> {
         form_id: null,
         slug: "townhall-qa",
         title: "Friday Product Townhall Q&A",
-        prompt: "Drop questions for Friday's live Q&A. Selected questions and answers are published below.",
+        prompt:
+          "Drop questions for Friday's live Q&A. Selected questions and answers are published below.",
         type: "group_feed",
         allowed_identities: ["anonymous", "pseudonym", "named"],
         access: "open",
@@ -504,7 +541,8 @@ async function buildInitialSeedState(): Promise<LocalDatabaseState> {
         form_id: formId,
         slug: "front-desk",
         title: "Hub Member & Visitor Feedback",
-        prompt: "Scan at the front desk to tell us what worked well today and what needs attention.",
+        prompt:
+          "Scan at the front desk to tell us what worked well today and what needs attention.",
         type: "private_threads",
         allowed_identities: ["anonymous", "pseudonym", "named"],
         access: "open",
@@ -713,7 +751,20 @@ async function buildInitialSeedState(): Promise<LocalDatabaseState> {
   };
 }
 
+function assertLocalStoreAllowed(): void {
+  if (
+    process.env["NODE_ENV"] === "production" &&
+    !isUsingSupabaseBackend() &&
+    process.env["TELLIO_ALLOW_LOCAL_STORE"] !== "1"
+  ) {
+    throw new Error(
+      "Production requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or TELLIO_ALLOW_LOCAL_STORE=1 for a single-instance persistent-disk pilot).",
+    );
+  }
+}
+
 async function readLocalDb(): Promise<LocalDatabaseState> {
+  assertLocalStoreAllowed();
   if (cachedLocalDb) return cachedLocalDb;
   try {
     const raw = await fs.readFile(LOCAL_DB_PATH, "utf8");
@@ -788,18 +839,20 @@ export interface ResolvedActor {
 }
 
 export async function resolveActorFromHeaders(headers: Headers): Promise<ResolvedActor | null> {
-  const localToken = headers.get("x-tellio-session");
-  if (localToken) {
-    const verified = await verifyLocalSessionToken(localToken);
-    if (verified) return verified;
-  }
-
   const authHeader = headers.get("authorization");
   if (authHeader?.startsWith("Bearer ") && isUsingSupabaseBackend()) {
     const jwt = authHeader.slice(7).trim();
     const { data, error } = await supabaseAdmin.auth.getUser(jwt);
     if (!error && data.user) {
       return { userId: data.user.id, email: data.user.email ?? "" };
+    }
+  }
+
+  if (!isUsingSupabaseBackend()) {
+    const localToken = headers.get("x-tellio-session");
+    if (localToken) {
+      const verified = await verifyLocalSessionToken(localToken);
+      if (verified) return verified;
     }
   }
 
@@ -812,6 +865,10 @@ export async function registerOrSignInAccount(params: {
   password?: string | undefined;
   displayName?: string | undefined;
 }): Promise<{ sessionToken: string; userId: string; email: string; needsOnboarding: boolean }> {
+  if (params.mode === "demo" && process.env["NODE_ENV"] === "production") {
+    throw new Error("The demo workspace is not available in production.");
+  }
+
   const cleanEmail =
     params.mode === "demo" ? "founder@mitellio.com" : params.email.trim().toLowerCase();
 
@@ -963,8 +1020,7 @@ export async function getViewerState(headers: Headers) {
     })
     .filter((o): o is OrganizationRecord & { memberRole: OrgRole } => o !== null);
 
-  const notificationPrefs =
-    db.notification_prefs.find((n) => n.user_id === actor.userId) ?? null;
+  const notificationPrefs = db.notification_prefs.find((n) => n.user_id === actor.userId) ?? null;
 
   return {
     userId: actor.userId,
@@ -983,7 +1039,8 @@ export async function checkHandleAvailability(rawHandle: string, currentUserId?:
     return {
       available: false,
       normalized: handle,
-      reason: "Handles must be 3–30 characters (lowercase letters, numbers, hyphens, underscores) and not reserved.",
+      reason:
+        "Handles must be 3–30 characters (lowercase letters, numbers, hyphens, underscores) and not reserved.",
     };
   }
 
@@ -1028,7 +1085,9 @@ export async function completeOwnerOnboarding(
   const actor = await resolveActorFromHeaders(headers);
   if (!actor) throw new Error("Please sign in to complete onboarding.");
   if (!input.ageConfirmed) {
-    throw new Error("You must confirm you meet the minimum age requirement to create an owner profile.");
+    throw new Error(
+      "You must confirm you meet the minimum age requirement to create an owner profile.",
+    );
   }
 
   const handleCheck = await checkHandleAvailability(input.handle, actor.userId);
@@ -1042,7 +1101,9 @@ export async function completeOwnerOnboarding(
   }
 
   const allowed: IdentityMode[] =
-    input.allowedIdentities.length > 0 ? input.allowedIdentities : ["anonymous", "pseudonym", "named"];
+    input.allowedIdentities.length > 0
+      ? input.allowedIdentities
+      : ["anonymous", "pseudonym", "named"];
 
   if (isUsingSupabaseBackend()) {
     await supabaseAdmin.from("profiles").upsert({
@@ -1156,35 +1217,8 @@ export async function completeOwnerOnboarding(
 }
 
 export async function getPublicProfilePageData(rawHandle: string) {
+  if (isUsingSupabaseBackend()) return pgGetPublicProfilePageData(rawHandle);
   const handle = normalizeHandle(rawHandle);
-  if (isUsingSupabaseBackend()) {
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("id, handle, display_name, bio, avatar_url, theme_color, created_at")
-      .eq("handle", handle)
-      .maybeSingle();
-
-    if (!profile) return null;
-
-    const { data: links } = await supabaseAdmin
-      .from("links")
-      .select("id, slug, title, prompt, type, allowed_identities, access, feed_visibility, status")
-      .eq("owner_id", profile.id)
-      .is("organization_id", null)
-      .eq("status", "active")
-      .order("created_at", { ascending: true });
-
-    return {
-      ownerType: "personal" as const,
-      handle: profile.handle ?? handle,
-      displayName: profile.display_name,
-      bio: profile.bio,
-      avatarUrl: profile.avatar_url,
-      brandColor: profile.theme_color || "#00C7B7",
-      links: links ?? [],
-    };
-  }
-
   const db = await readLocalDb();
   const profile = db.profiles.find((p) => p.handle === handle);
   if (profile) {
@@ -1289,6 +1323,7 @@ export async function getPublicSenderPageData(params: {
   slug: string;
   cookieHeader: string | null;
 }): Promise<PublicSenderPageContext | null> {
+  if (isUsingSupabaseBackend()) return pgGetPublicSenderPageData(params);
   const cleanHandle = normalizeHandle(params.handle);
   const cleanSlug = normalizeSlug(params.slug);
   const rawDeviceToken = parseCookieValue(params.cookieHeader, "tellio_device");
@@ -1309,7 +1344,7 @@ export async function getPublicSenderPageData(params: {
   if (!link) return null;
 
   const formTemplate = link.form_id
-    ? db.form_templates.find((f) => f.id === link.form_id) ?? null
+    ? (db.form_templates.find((f) => f.id === link.form_id) ?? null)
     : null;
 
   let previewAlias = "Blue Fox";
@@ -1428,6 +1463,7 @@ export async function submitRespondentMessage(params: {
   turnstileResponse?: string | undefined;
   idempotencyKey: string;
 }): Promise<SubmitRespondentMessageResult> {
+  if (isUsingSupabaseBackend()) return pgSubmitRespondentMessage(params);
   const cleanBody = params.body.trim();
   if (cleanBody.length < 1 || cleanBody.length > 2000) {
     throw new Error("Message must be between 1 and 2,000 characters.");
@@ -1446,7 +1482,9 @@ export async function submitRespondentMessage(params: {
   const ipBucket = await hashRateLimitBucket("send_ip", netHint);
   const ipLimit = await checkAndRecordRateLimit(ipBucket, 20, 300);
   if (!ipLimit.allowed) {
-    throw new Error("Too many messages sent recently. Please wait a few minutes before sending again.");
+    throw new Error(
+      "Too many messages sent recently. Please wait a few minutes before sending again.",
+    );
   }
 
   const db = await readLocalDb();
@@ -1471,7 +1509,9 @@ export async function submitRespondentMessage(params: {
   if (!linkFlood.allowed) {
     link.status = "paused";
     await persistLocalDb(db);
-    throw new Error("This link reached its hourly flood threshold and has been automatically paused.");
+    throw new Error(
+      "This link reached its hourly flood threshold and has been automatically paused.",
+    );
   }
 
   const identityValidation = validateIdentityChoice({
@@ -1505,7 +1545,9 @@ export async function submitRespondentMessage(params: {
   const deviceBucket = await hashRateLimitBucket(`send_dev:${link.id}`, scopedDeviceHash);
   const devLimit = await checkAndRecordRateLimit(deviceBucket, 10, 300);
   if (!devLimit.allowed) {
-    throw new Error("Slow down slightly — you've sent several messages on this link in the last few minutes.");
+    throw new Error(
+      "Slow down slightly — you've sent several messages on this link in the last few minutes.",
+    );
   }
 
   let identity = db.respondent_identities.find(
@@ -1687,6 +1729,8 @@ export async function submitRespondentMessage(params: {
     });
   }
 
+  void notifyOwnerPush(db, link.owner_id, link.title);
+
   return {
     ok: true,
     deviceTokenToSet,
@@ -1721,6 +1765,7 @@ export async function getRespondentPrivateThread(params: {
   token: string;
   lookupBy: "secret" | "recovery";
 }) {
+  if (isUsingSupabaseBackend()) return pgGetRespondentPrivateThread(params);
   const netHint = extractAnonymousNetworkHint(params.headers);
   const rl = await checkAndRecordRateLimit(
     await hashRateLimitBucket("thread_lookup", netHint),
@@ -1755,7 +1800,8 @@ export async function getRespondentPrivateThread(params: {
       senderLabel:
         m.sender_type === "respondent"
           ? thread.public_label || identity?.alias || "You"
-          : m.responder_label || (org ? link.responder_voice || org.name : profile?.display_name || "Owner"),
+          : m.responder_label ||
+            (org ? link.responder_voice || org.name : profile?.display_name || "Owner"),
       body: m.deleted_at ? "Message deleted by sender." : m.body,
       deleted: Boolean(m.deleted_at),
       formResponse: m.form_response,
@@ -1766,9 +1812,9 @@ export async function getRespondentPrivateThread(params: {
     threadId: thread.id,
     state: thread.state === "blocked" ? "closed" : thread.state,
     respondentLabel: thread.public_label || identity?.alias || "Anonymous",
-    ownerDisplayName: org ? org.name : profile?.display_name ?? "Owner",
-    ownerHandle: org ? org.slug : profile?.handle ?? "",
-    brandColor: org ? org.brand_color : profile?.theme_color ?? "#00C7B7",
+    ownerDisplayName: org ? org.name : (profile?.display_name ?? "Owner"),
+    ownerHandle: org ? org.slug : (profile?.handle ?? ""),
+    brandColor: org ? org.brand_color : (profile?.theme_color ?? "#00C7B7"),
     linkTitle: link.title,
     linkSlug: link.slug,
     messages,
@@ -1782,6 +1828,7 @@ export async function replyAsRespondentInThread(params: {
   body: string;
   idempotencyKey: string;
 }) {
+  if (isUsingSupabaseBackend()) return pgReplyAsRespondentInThread(params);
   const cleanBody = params.body.trim();
   if (cleanBody.length < 1 || cleanBody.length > 2000) {
     throw new Error("Message must be between 1 and 2,000 characters.");
@@ -1857,6 +1904,7 @@ export async function deleteRespondentOwnMessage(params: {
   lookupBy: "secret" | "recovery";
   messageId: string;
 }) {
+  if (isUsingSupabaseBackend()) return pgDeleteRespondentOwnMessage(params);
   const db = await readLocalDb();
   const thread = await findPrivateThreadByToken(db, params.token, params.lookupBy);
   if (!thread) throw new Error("Thread not found.");
@@ -1873,6 +1921,7 @@ export async function deleteRespondentOwnMessage(params: {
 }
 
 export async function getOwnerDashboardData(headers: Headers) {
+  if (isUsingSupabaseBackend()) return pgGetOwnerDashboardData(headers);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -1915,7 +1964,11 @@ export async function getOwnerDashboardData(headers: Headers) {
       lastMessageAt: t.last_message_at,
       messageCount: threadMessages.length,
       flaggedCount: threadMessages.filter((m) => m.state === "pending_review").length,
-      previewBody: lastMsg ? (lastMsg.deleted_at ? "Message deleted" : lastMsg.body) : "No messages yet",
+      previewBody: lastMsg
+        ? lastMsg.deleted_at
+          ? "Message deleted"
+          : lastMsg.body
+        : "No messages yet",
       messages: threadMessages.map((m) => {
         const msgIdent = m.identity_id
           ? db.respondent_identities.find((i) => i.id === m.identity_id)
@@ -1982,6 +2035,7 @@ export async function saveOwnerLink(
     formId?: string | null | undefined;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgSaveOwnerLink(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2023,7 +2077,9 @@ export async function saveOwnerLink(
 
   const keywords = parseKeywordInput(input.keywordFiltersRaw);
   const allowed: IdentityMode[] =
-    input.allowedIdentities.length > 0 ? input.allowedIdentities : ["anonymous", "pseudonym", "named"];
+    input.allowedIdentities.length > 0
+      ? input.allowedIdentities
+      : ["anonymous", "pseudonym", "named"];
 
   if (input.linkId) {
     const existing = db.links.find((l) => l.id === input.linkId);
@@ -2144,6 +2200,7 @@ export async function saveOwnerLink(
 }
 
 export async function setLinkStatus(headers: Headers, linkId: string, status: "active" | "paused") {
+  if (isUsingSupabaseBackend()) return pgSetLinkStatus(headers, linkId, status);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
   const db = await readLocalDb();
@@ -2180,6 +2237,7 @@ function canAccessLink(
 }
 
 export async function markThreadRead(headers: Headers, threadId: string) {
+  if (isUsingSupabaseBackend()) return pgMarkThreadRead(headers, threadId);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
   const db = await readLocalDb();
@@ -2206,6 +2264,7 @@ export async function postOwnerOrMemberReply(
     responderVoiceOverride?: string;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgPostOwnerOrMemberReply(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2306,6 +2365,7 @@ export async function updateThreadControls(
     tagsRaw?: string;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgUpdateThreadControls(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2393,6 +2453,7 @@ export async function updateMessageControls(
     action: "approve" | "hide" | "publish" | "unpublish" | "pin" | "unpin" | "toggle_answered";
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgUpdateMessageControls(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2437,6 +2498,7 @@ export async function submitAbuseReport(
   headers: Headers,
   input: { messageId: string; reason: string },
 ) {
+  if (isUsingSupabaseBackend()) return pgSubmitAbuseReport(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
   const cleanReason = input.reason.trim();
@@ -2473,6 +2535,7 @@ export async function updateOwnerSettings(
     showMessagePreview: boolean;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgUpdateOwnerSettings(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2482,7 +2545,7 @@ export async function updateOwnerSettings(
     prof.display_name = input.displayName.trim().slice(0, 80) || prof.display_name;
     prof.bio = input.bio.trim().slice(0, 280);
     prof.theme_color = /^#[0-9a-fA-F]{6}$/.test(input.themeColor) ? input.themeColor : "#00C7B7";
-    prof.plan = input.plan;
+    if (!isBillingEnforced()) prof.plan = input.plan;
   }
 
   let prefs = db.notification_prefs.find((n) => n.user_id === viewer.userId);
@@ -2520,12 +2583,15 @@ export async function createBusinessOrganization(
     welcomeMessage: string;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgCreateBusinessOrganization(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
   const cleanSlug = normalizeSlug(input.slug);
   if (!isValidHandle(cleanSlug)) {
-    throw new Error("Workspace slug must be 3–30 lowercase letters, numbers, or hyphens and not reserved.");
+    throw new Error(
+      "Workspace slug must be 3–30 lowercase letters, numbers, or hyphens and not reserved.",
+    );
   }
 
   const db = await readLocalDb();
@@ -2539,6 +2605,11 @@ export async function createBusinessOrganization(
   const now = new Date().toISOString();
   const orgId = crypto.randomUUID();
   const prof = db.profiles.find((p) => p.id === viewer.userId);
+  if (isBillingEnforced() && prof?.plan !== "business") {
+    throw new Error(
+      "Business workspaces require an active Business plan. Upgrade in Settings first.",
+    );
+  }
   if (prof) prof.plan = "business";
 
   const org: OrganizationRecord = {
@@ -2567,9 +2638,21 @@ export async function createBusinessOrganization(
   });
 
   const starterCategories = [
-    { name: "Service & Experience", color: "#00C7B7", keywords: ["service", "staff", "wait", "support"] },
-    { name: "Facilities & Operations", color: "#74E3D5", keywords: ["room", "clean", "wifi", "power"] },
-    { name: "Leadership & Policy", color: "#F59E0B", keywords: ["management", "policy", "fairness"] },
+    {
+      name: "Service & Experience",
+      color: "#00C7B7",
+      keywords: ["service", "staff", "wait", "support"],
+    },
+    {
+      name: "Facilities & Operations",
+      color: "#74E3D5",
+      keywords: ["room", "clean", "wifi", "power"],
+    },
+    {
+      name: "Leadership & Policy",
+      color: "#F59E0B",
+      keywords: ["management", "policy", "fairness"],
+    },
   ];
   for (const c of starterCategories) {
     db.categories.push({
@@ -2620,6 +2703,7 @@ export async function createBusinessOrganization(
 }
 
 export async function getOrganizationSuiteData(headers: Headers, orgSlug: string) {
+  if (isUsingSupabaseBackend()) return pgGetOrganizationSuiteData(headers, orgSlug);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2815,6 +2899,7 @@ export async function manageOrganizationConfig(
         organizationId: string;
       },
 ) {
+  if (isUsingSupabaseBackend()) return pgManageOrganizationConfig(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
 
@@ -2973,18 +3058,29 @@ export async function manageOrganizationConfig(
   );
 
   const rows: string[] = [
-    ["thread_id", "department_link", "sender_alias_or_name", "workflow_status", "category", "created_at", "message_body", "structured_answers"].join(","),
+    [
+      "thread_id",
+      "department_link",
+      "sender_alias_or_name",
+      "workflow_status",
+      "category",
+      "created_at",
+      "message_body",
+      "structured_answers",
+    ].join(","),
   ];
 
   for (const t of db.threads.filter((th) => linkMap.has(th.link_id))) {
     const link = linkMap.get(t.link_id)!;
-    const catName = t.category_id ? catMap.get(t.category_id) ?? "Uncategorized" : "Uncategorized";
+    const catName = t.category_id
+      ? (catMap.get(t.category_id) ?? "Uncategorized")
+      : "Uncategorized";
     for (const m of db.messages.filter((msg) => msg.thread_id === t.id && !msg.deleted_at)) {
       rows.push(
         [
           csvCell(t.id),
           csvCell(link.title),
-          csvCell(m.sender_type === "respondent" ? t.public_label : m.responder_label ?? "Team"),
+          csvCell(m.sender_type === "respondent" ? t.public_label : (m.responder_label ?? "Team")),
           csvCell(t.workflow_status),
           csvCell(catName),
           csvCell(m.created_at),
@@ -3017,6 +3113,7 @@ function csvCell(val: string): string {
 }
 
 export async function getPlatformAdminQueue(headers: Headers) {
+  if (isUsingSupabaseBackend()) return pgGetPlatformAdminQueue(headers);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
   if (!viewer.roles.includes("admin") && !viewer.roles.includes("moderator")) {
@@ -3042,7 +3139,9 @@ export async function getPlatformAdminQueue(headers: Headers) {
     reports,
     stats: {
       totalMessages: db.messages.length,
-      autoHeldMessages: db.messages.filter((m) => m.state === "pending_review" || m.state === "hidden").length,
+      autoHeldMessages: db.messages.filter(
+        (m) => m.state === "pending_review" || m.state === "hidden",
+      ).length,
       openReports: db.reports.filter((r) => r.status === "open").length,
       blockedIdentities: db.respondent_identities.filter((i) => i.blocked).length,
     },
@@ -3058,6 +3157,7 @@ export async function resolvePlatformReport(
     pauseLink?: boolean;
   },
 ) {
+  if (isUsingSupabaseBackend()) return pgResolvePlatformReport(headers, input);
   const viewer = await getViewerState(headers);
   if (!viewer) throw new Error("Unauthorized");
   if (!viewer.roles.includes("admin") && !viewer.roles.includes("moderator")) {
@@ -3103,4 +3203,98 @@ export async function generateQrCodeData(url: string, darkColor = "#071114") {
     },
   });
   return { svg, pngDataUrl };
+}
+
+export function isBillingEnforced(): boolean {
+  return process.env["NODE_ENV"] === "production";
+}
+
+export async function setUserPlanFromBilling(params: {
+  userId: string;
+  plan: PlanTier;
+  provider: "paystack" | "stripe";
+  providerRef: string;
+  periodEnd: string | null;
+}) {
+  if (isUsingSupabaseBackend()) {
+    await supabaseAdmin.from("profiles").update({ plan: params.plan }).eq("id", params.userId);
+    await supabaseAdmin.from("subscriptions").insert({
+      owner_user_id: params.userId,
+      plan: params.plan,
+      provider: params.provider,
+      provider_ref: params.providerRef,
+      status: params.plan === "free" ? "canceled" : "active",
+      current_period_end: params.periodEnd,
+    });
+    return { ok: true, updated: true };
+  }
+
+  const db = await readLocalDb();
+  const profile = db.profiles.find((p) => p.id === params.userId);
+  if (profile) profile.plan = params.plan;
+  await persistLocalDb(db);
+
+  return { ok: true, updated: Boolean(profile) };
+}
+
+export async function savePushSubscription(
+  headers: Headers,
+  input: { endpoint: string; p256dh: string; auth: string; userAgent: string },
+) {
+  if (isUsingSupabaseBackend()) return pgSavePushSubscription(headers, input);
+  const actor = await resolveActorFromHeaders(headers);
+  if (!actor) throw new Error("Unauthorized");
+  if (!input.endpoint.startsWith("https://")) throw new Error("Invalid push endpoint.");
+
+  const db = await readLocalDb();
+  const subscriptions = (db.push_subscriptions ??= []);
+  const existing = subscriptions.find((s) => s.endpoint === input.endpoint);
+  if (existing) {
+    existing.user_id = actor.userId;
+    existing.p256dh = input.p256dh;
+    existing.auth = input.auth;
+  } else {
+    subscriptions.push({
+      id: crypto.randomUUID(),
+      user_id: actor.userId,
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      user_agent: input.userAgent.slice(0, 160),
+      created_at: new Date().toISOString(),
+    });
+  }
+  await persistLocalDb(db);
+  return { ok: true };
+}
+
+export async function removePushSubscription(headers: Headers, endpoint: string) {
+  if (isUsingSupabaseBackend()) return pgRemovePushSubscription(headers, endpoint);
+  const actor = await resolveActorFromHeaders(headers);
+  if (!actor) throw new Error("Unauthorized");
+  const db = await readLocalDb();
+  db.push_subscriptions = (db.push_subscriptions ?? []).filter(
+    (s) => !(s.endpoint === endpoint && s.user_id === actor.userId),
+  );
+  await persistLocalDb(db);
+  return { ok: true };
+}
+
+async function notifyOwnerPush(db: LocalDatabaseState, userId: string, linkTitle: string) {
+  const prefs = db.notification_prefs.find((p) => p.user_id === userId);
+  if (prefs && !prefs.push_enabled) return;
+
+  const gone: string[] = [];
+  for (const sub of (db.push_subscriptions ?? []).filter((s) => s.user_id === userId)) {
+    const result = await sendWebPush(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      { title: "Tellio", body: `New message on "${linkTitle}"`, url: "/app/inbox" },
+    );
+    if (result === "gone") gone.push(sub.endpoint);
+  }
+
+  if (gone.length > 0) {
+    db.push_subscriptions = (db.push_subscriptions ?? []).filter((s) => !gone.includes(s.endpoint));
+    await persistLocalDb(db);
+  }
 }

@@ -40,6 +40,7 @@ import {
   updateThreadControlsFn,
 } from "@/lib/tellio-api";
 import { downloadTextFile } from "@/lib/tellio-client-auth";
+import { useRealtimeRefresh } from "@/lib/use-realtime-refresh";
 import {
   normalizeSlug,
   pickRandomPrompt,
@@ -59,9 +60,9 @@ type OrgTab = "inbox" | "links" | "forms" | "analytics" | "team";
 
 function OrganizationSuitePage() {
   const { orgSlug } = Route.useParams();
-  const [suite, setSuite] = React.useState<
-    Awaited<ReturnType<typeof getOrganizationSuiteFn>> | null
-  >(null);
+  const [suite, setSuite] = React.useState<Awaited<
+    ReturnType<typeof getOrganizationSuiteFn>
+  > | null>(null);
   const [tab, setTab] = React.useState<OrgTab>("inbox");
   const [statusFilter, setStatusFilter] = React.useState<"all" | WorkflowStatus>("all");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
@@ -108,6 +109,10 @@ function OrganizationSuitePage() {
     }
   }, [orgSlug, selectedThreadId]);
 
+  useRealtimeRefresh(["messages", "threads"], () => {
+    void refresh();
+  });
+
   React.useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -116,8 +121,17 @@ function OrganizationSuitePage() {
     return <div className="p-8 text-sm text-muted-foreground">Loading Business workspace...</div>;
   }
 
-  const { organization, memberRole, links, categories, formTemplates, escalationRules, members, analytics, auditLogs } =
-    suite;
+  const {
+    organization,
+    memberRole,
+    links,
+    categories,
+    formTemplates,
+    escalationRules,
+    members,
+    analytics,
+    auditLogs,
+  } = suite;
   const canRespond = memberRole === "admin" || memberRole === "responder";
   const isAdmin = memberRole === "admin";
 

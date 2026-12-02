@@ -1,9 +1,9 @@
 # Tellio
 
 **Your voice, your terms.**  
-*A product of Erasong Technologies (`mitellio.com`)*
+_A product of Erasong Technologies (`mitellio.com`)_
 
-Tellio is a privacy-first progressive web app (PWA) where publicly known owners and organizations receive messages, run Q&A feeds, and hold two-way conversations with respondents who choose how they appear: **Anonymous** (under a persistent device-scoped alias like *Blue Fox*), **Chosen name**, or **Real name** — with zero account required for respondents.
+Tellio is a privacy-first progressive web app (PWA) where publicly known owners and organizations receive messages, run Q&A feeds, and hold two-way conversations with respondents who choose how they appear: **Anonymous** (under a persistent device-scoped alias like _Blue Fox_), **Chosen name**, or **Real name** — with zero account required for respondents.
 
 ## Architecture Overview
 

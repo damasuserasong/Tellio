@@ -89,11 +89,7 @@ export function TellioLogo({
   } as const;
 
   const wordColor =
-    tone === "dark"
-      ? "text-[#F5F8F7]"
-      : tone === "light"
-        ? "text-[#071114]"
-        : "text-foreground";
+    tone === "dark" ? "text-[#F5F8F7]" : tone === "light" ? "text-[#071114]" : "text-foreground";
 
   const taglineBaseColor =
     tone === "dark"
@@ -115,7 +111,13 @@ export function TellioLogo({
             TELLI<span className="text-[#00C7B7]">O</span>
           </span>
           {showTagline && (
-            <p className={cn("mt-1 font-medium tracking-normal", taglineSizes[size], taglineBaseColor)}>
+            <p
+              className={cn(
+                "mt-1 font-medium tracking-normal",
+                taglineSizes[size],
+                taglineBaseColor,
+              )}
+            >
               Your voice, <span className="font-semibold text-[#00C7B7]">your terms.</span>
             </p>
           )}
@@ -139,7 +141,9 @@ export function TellioLogo({
           TELLI<span className="text-[#00C7B7]">O</span>
         </span>
         {showTagline && (
-          <span className={cn("mt-1 font-medium tracking-normal", taglineSizes[size], taglineBaseColor)}>
+          <span
+            className={cn("mt-1 font-medium tracking-normal", taglineSizes[size], taglineBaseColor)}
+          >
             Your voice, <span className="font-semibold text-[#00C7B7]">your terms.</span>
           </span>
         )}

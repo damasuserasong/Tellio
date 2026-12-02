@@ -14,7 +14,11 @@ export const Route = createFileRoute("/recover")({
   head: () => ({
     meta: [
       { title: "Recover Private Conversation — Tellio" },
-      { name: "description", content: "Enter your TL-XXXX-XXXX recovery code to read replies and continue your conversation." },
+      {
+        name: "description",
+        content:
+          "Enter your TL-XXXX-XXXX recovery code to read replies and continue your conversation.",
+      },
     ],
   }),
   component: RecoverThreadPage,
@@ -23,9 +27,8 @@ export const Route = createFileRoute("/recover")({
 function RecoverThreadPage() {
   const [code, setCode] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [loadedThread, setLoadedThread] = React.useState<
-    Awaited<ReturnType<typeof getPrivateThreadFn>>
-  >(null);
+  const [loadedThread, setLoadedThread] =
+    React.useState<Awaited<ReturnType<typeof getPrivateThreadFn>>>(null);
 
   async function fetchByCode(targetCode: string) {
     setLoading(true);
@@ -83,7 +86,12 @@ function RecoverThreadPage() {
                   />
                 </div>
 
-                <Button type="submit" size="xl" className="w-full" disabled={loading || !code.trim()}>
+                <Button
+                  type="submit"
+                  size="xl"
+                  className="w-full"
+                  disabled={loading || !code.trim()}
+                >
                   <Search className="size-4" />
                   {loading ? "Checking..." : "Open Private Thread"}
                 </Button>
@@ -108,12 +116,7 @@ function RecoverThreadPage() {
         ) : (
           <div>
             <div className="mx-auto max-w-2xl px-4 pt-6">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setLoadedThread(null)}
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={() => setLoadedThread(null)}>
                 ← Enter a different code
               </Button>
             </div>
