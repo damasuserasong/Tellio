@@ -2,6 +2,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 
+try {
+  process.loadEnvFile?.(path.resolve(process.cwd(), ".env"));
+} catch {
+  // .env file is optional when DATABASE_URL is injected by CI/host
+}
+
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) {
   console.error(
@@ -20,6 +26,8 @@ try {
       applied_at timestamptz NOT NULL DEFAULT now()
     )
   `;
+  await sql`ALTER TABLE public._tellio_migrations ENABLE ROW LEVEL SECURITY`;
+  await sql`REVOKE ALL ON public._tellio_migrations FROM anon, authenticated`;
 
   const entries = (await fs.readdir(migrationsDir))
     .filter((file) => file.endsWith(".sql"))

@@ -842,7 +842,12 @@ export interface ResolvedActor {
 
 export async function resolveActorFromHeaders(headers: Headers): Promise<ResolvedActor | null> {
   const authHeader = headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ") && isUsingSupabaseBackend()) {
+  if (authHeader?.startsWith("Bearer ")) {
+    if (!isUsingSupabaseBackend()) {
+      throw new Error(
+        "Supabase Auth is connected — paste your SUPABASE_SERVICE_ROLE_KEY (Secret key) into Tellio/.env and restart the server to activate PostgreSQL.",
+      );
+    }
     const jwt = authHeader.slice(7).trim();
     const { data, error } = await supabaseAdmin.auth.getUser(jwt);
     if (!error && data.user) {
