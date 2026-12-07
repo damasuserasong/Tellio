@@ -21,6 +21,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { checkHandleFn, completeOnboardingFn, getViewerFn } from "@/lib/tellio-api";
 import {
+  extractAuthCallbackErrorFromUrl,
+  waitForPendingSupabaseUrlAuth,
+} from "@/lib/tellio-client-auth";
+import {
   normalizeHandle,
   normalizeSlug,
   pickRandomPrompt,
@@ -65,16 +69,22 @@ function OnboardingPage() {
   );
 
   React.useEffect(() => {
-    void getViewerFn().then((viewer) => {
+    void (async () => {
+      const callbackErr = extractAuthCallbackErrorFromUrl();
+      if (callbackErr) {
+        toast.error(callbackErr);
+      }
+      await waitForPendingSupabaseUrlAuth();
+      const viewer = await getViewerFn();
       if (!viewer) {
-        void navigate({ to: "/auth" });
+        await navigate({ to: "/auth" });
         return;
       }
       if (viewer.profile.display_name) setDisplayName(viewer.profile.display_name);
       if (viewer.profile.handle) {
         setHandle(viewer.profile.handle);
       }
-    });
+    })();
   }, [navigate]);
 
   React.useEffect(() => {

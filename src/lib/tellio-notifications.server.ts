@@ -15,7 +15,13 @@ export async function dispatchOwnerNotification(payload: NotificationEventPayloa
 }> {
   const resendKey = process.env["RESEND_API_KEY"]?.trim();
   const fromAddress = process.env["EMAIL_FROM"]?.trim() || "Tellio <notifications@mitellio.com>";
-  const baseUrl = (process.env["APP_BASE_URL"] || "http://localhost:3000").replace(/\/+$/, "");
+  const vercelProd = process.env["VERCEL_PROJECT_PRODUCTION_URL"]
+    ? `https://${process.env["VERCEL_PROJECT_PRODUCTION_URL"]}`
+    : "";
+  const baseUrl = (process.env["APP_BASE_URL"] || vercelProd || "http://localhost:3000").replace(
+    /\/+$/,
+    "",
+  );
 
   if (!resendKey || !payload.recipientEmail) {
     return { sentEmail: false, channel: "in_app_only" };

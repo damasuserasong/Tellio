@@ -145,4 +145,17 @@ describe("Tellio production hardening, webhooks, and fail-closed guards", () => 
       }),
     ).rejects.toThrow(/SUPABASE_SERVICE_ROLE_KEY/i);
   });
+
+  it("blocks local JSON authSession fallback when Supabase backend is active", async () => {
+    process.env["SUPABASE_URL"] = "https://example.supabase.co";
+    process.env["SUPABASE_SERVICE_ROLE_KEY"] = "sb_secret_test_service_role_key_12345";
+
+    await expect(
+      registerOrSignInAccount({
+        mode: "signin",
+        email: "owner@mitellio.com",
+        password: "password123",
+      }),
+    ).rejects.toThrow(/VITE_SUPABASE_URL/i);
+  });
 });

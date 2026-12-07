@@ -7,7 +7,10 @@ import { setUserPlanFromBilling } from "./tellio-store.server";
 export type BillingProvider = "paystack" | "stripe";
 
 function appBaseUrl(): string {
-  return (process.env["APP_BASE_URL"] || "http://localhost:3000").replace(/\/+$/, "");
+  const vercelProd = process.env["VERCEL_PROJECT_PRODUCTION_URL"]
+    ? `https://${process.env["VERCEL_PROJECT_PRODUCTION_URL"]}`
+    : "";
+  return (process.env["APP_BASE_URL"] || vercelProd || "http://localhost:3000").replace(/\/+$/, "");
 }
 
 function safeEqual(a: string, b: string): boolean {

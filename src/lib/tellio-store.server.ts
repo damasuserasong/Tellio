@@ -875,6 +875,11 @@ export async function registerOrSignInAccount(params: {
   if (params.mode === "demo" && process.env["NODE_ENV"] === "production") {
     throw new Error("The demo workspace is not available in production.");
   }
+  if (isUsingSupabaseBackend()) {
+    throw new Error(
+      "This deployment uses Supabase Auth. Ensure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are set at build time and reload the page.",
+    );
+  }
 
   const cleanEmail =
     params.mode === "demo" ? "founder@mitellio.com" : params.email.trim().toLowerCase();

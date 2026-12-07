@@ -30,7 +30,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createOrganizationFn, getViewerFn } from "@/lib/tellio-api";
-import { clearAllClientSessions } from "@/lib/tellio-client-auth";
+import {
+  clearAllClientSessions,
+  extractAuthCallbackErrorFromUrl,
+  waitForPendingSupabaseUrlAuth,
+} from "@/lib/tellio-client-auth";
 import { normalizeSlug } from "@/lib/tellio-rules";
 
 export const Route = createFileRoute("/app")({
@@ -54,6 +58,11 @@ function AppWorkspaceLayout() {
 
   const loadViewer = React.useCallback(async () => {
     try {
+      const callbackErr = extractAuthCallbackErrorFromUrl();
+      if (callbackErr) {
+        toast.error(callbackErr);
+      }
+      await waitForPendingSupabaseUrlAuth();
       const v = await getViewerFn();
       if (!v) {
         await navigate({ to: "/auth" });
@@ -300,10 +309,10 @@ function AppWorkspaceLayout() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                clearAllClientSessions();
+              onClick={async () => {
+                await clearAllClientSessions();
                 toast.success("Signed out");
-                void navigate({ to: "/" });
+                await navigate({ to: "/" });
               }}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-surface-dark-border py-1.5 text-xs text-surface-dark-muted hover:text-surface-dark-foreground"
             >

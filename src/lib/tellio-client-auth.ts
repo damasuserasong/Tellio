@@ -11,7 +11,58 @@ export function saveLocalSessionToken(token: string) {
   }
 }
 
-export function clearAllClientSessions() {
+export function hasAuthCallbackParamsInUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  const hash = window.location.hash;
+  const search = window.location.search;
+  return (
+    hash.includes("access_token=") ||
+    hash.includes("refresh_token=") ||
+    hash.includes("type=recovery") ||
+    search.includes("code=") ||
+    search.includes("token_hash=")
+  );
+}
+
+export function extractAuthCallbackErrorFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.startsWith("#")
+    ? window.location.hash.slice(1)
+    : window.location.search.slice(1);
+  if (!raw.includes("error")) return null;
+  const params = new URLSearchParams(raw);
+  return params.get("error_description") || params.get("error");
+}
+
+export async function waitForPendingSupabaseUrlAuth(timeoutMs = 3500): Promise<void> {
+  if (typeof window === "undefined" || !isSupabaseClientConfigured()) return;
+  if (!hasAuthCallbackParamsInUrl()) return;
+
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data.session) return;
+
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        sub.subscription.unsubscribe();
+        clearTimeout(timer);
+        resolve();
+      };
+
+      const timer = setTimeout(finish, timeoutMs);
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) finish();
+      });
+    });
+  } catch {
+    // Allow caller to proceed cleanly if URL token exchange fails
+  }
+}
+
+export async function clearAllClientSessions(): Promise<void> {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(LOCAL_SESSION_STORAGE_KEY);
@@ -19,7 +70,11 @@ export function clearAllClientSessions() {
     // Ignore storage errors
   }
   if (isSupabaseClientConfigured()) {
-    supabase.auth.signOut().catch(() => undefined);
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore network errors once local storage is cleared
+    }
   }
 }
 
