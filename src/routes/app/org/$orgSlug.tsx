@@ -39,7 +39,7 @@ import {
   saveLinkFn,
   updateThreadControlsFn,
 } from "@/lib/tellio-api";
-import { downloadTextFile } from "@/lib/tellio-client-auth";
+import { downloadTextFile, getPublicAppHost, getPublicAppOrigin } from "@/lib/tellio-client-auth";
 import { useRealtimeRefresh } from "@/lib/use-realtime-refresh";
 import {
   normalizeSlug,
@@ -206,7 +206,7 @@ function OrganizationSuitePage() {
                 </Badge>
               </div>
               <p className="font-ui text-xs text-muted-foreground">
-                mitellio.com/{organization.slug} • Workplace anonymity enforced at DB level
+                {getPublicAppHost()}/{organization.slug} • Workplace anonymity enforced at DB level
               </p>
             </div>
           </div>
@@ -476,10 +476,7 @@ function OrganizationSuitePage() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {links.map((l) => {
-              const url =
-                typeof window !== "undefined"
-                  ? `${window.location.origin}/${organization.slug}/${l.slug}`
-                  : `https://mitellio.com/${organization.slug}/${l.slug}`;
+              const url = `${getPublicAppOrigin()}/${organization.slug}/${l.slug}`;
 
               return (
                 <div key={l.id} className="rounded-2xl border border-border bg-card p-5">

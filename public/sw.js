@@ -1,4 +1,4 @@
-const CACHE_VERSION = "tellio-pwa-v1";
+const CACHE_VERSION = "tellio-pwa-v2";
 const STATIC_ASSETS = [
   "/",
   "/manifest.webmanifest",

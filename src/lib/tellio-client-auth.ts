@@ -2,6 +2,25 @@ import { isSupabaseClientConfigured, supabase } from "@/integrations/supabase/cl
 
 export const LOCAL_SESSION_STORAGE_KEY = "tellio.local.session";
 
+export function getPublicAppOrigin(): string {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  const envOrigin =
+    (typeof import.meta !== "undefined" ? import.meta.env?.["VITE_APP_BASE_URL"] : undefined) ||
+    (typeof process !== "undefined"
+      ? process.env["APP_BASE_URL"] ||
+        (process.env["VERCEL_PROJECT_PRODUCTION_URL"]
+          ? `https://${process.env["VERCEL_PROJECT_PRODUCTION_URL"]}`
+          : undefined)
+      : undefined);
+  return (envOrigin || "http://localhost:3000").replace(/\/+$/, "");
+}
+
+export function getPublicAppHost(): string {
+  return getPublicAppOrigin().replace(/^https?:\/\//, "");
+}
+
 export function saveLocalSessionToken(token: string) {
   if (typeof window === "undefined") return;
   try {

@@ -22,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { checkHandleFn, completeOnboardingFn, getViewerFn } from "@/lib/tellio-api";
 import {
   extractAuthCallbackErrorFromUrl,
+  getPublicAppHost,
+  getPublicAppOrigin,
   waitForPendingSupabaseUrlAuth,
 } from "@/lib/tellio-client-auth";
 import {
@@ -142,12 +144,9 @@ function OnboardingPage() {
     }
   }
 
-  const shareUrl =
-    typeof window !== "undefined" && createdRoute
-      ? `${window.location.origin}/${createdRoute.handle}/${createdRoute.slug}`
-      : createdRoute
-        ? `https://mitellio.com/${createdRoute.handle}/${createdRoute.slug}`
-        : "";
+  const shareUrl = createdRoute
+    ? `${getPublicAppOrigin()}/${createdRoute.handle}/${createdRoute.slug}`
+    : "";
 
   return (
     <div className="min-h-screen bg-background px-4 py-10 sm:px-6">
@@ -175,7 +174,9 @@ function OnboardingPage() {
               <div className="space-y-1.5">
                 <Label htmlFor="handle">Unique handle</Label>
                 <div className="flex items-center rounded-lg border border-input bg-background px-3 focus-within:ring-1 focus-within:ring-ring">
-                  <span className="font-ui text-sm text-muted-foreground">mitellio.com/</span>
+                  <span className="font-ui text-sm text-muted-foreground">
+                    {getPublicAppHost()}/
+                  </span>
                   <input
                     id="handle"
                     value={handle}

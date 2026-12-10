@@ -554,7 +554,11 @@ export async function savePlatformSettings(
     announcement_enabled: input.announcement_enabled,
     announcement_text: input.announcement_text.trim().slice(0, 240),
     announcement_link_label: input.announcement_link_label.trim().slice(0, 60),
-    announcement_link_url: input.announcement_link_url.trim().slice(0, 200),
+    announcement_link_url:
+      input.announcement_link_url
+        .trim()
+        .replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, "")
+        .slice(0, 200) || "/",
     hero_badge: input.hero_badge.trim().slice(0, 120) || DEFAULT_PLATFORM_SETTINGS.hero_badge,
     hero_headline_prefix:
       input.hero_headline_prefix.trim().slice(0, 80) ||

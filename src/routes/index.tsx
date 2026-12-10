@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Building2,
@@ -20,7 +20,12 @@ import * as React from "react";
 import { SiteFooter, SiteHeader } from "@/components/layout/SiteChrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getPublicCatalogFn } from "@/lib/tellio-api";
+import { getPublicCatalogFn, getViewerFn } from "@/lib/tellio-api";
+import {
+  extractAuthCallbackErrorFromUrl,
+  hasAuthCallbackParamsInUrl,
+  waitForPendingSupabaseUrlAuth,
+} from "@/lib/tellio-client-auth";
 import {
   computeYearlySavingsPercent,
   formatMinorCurrency,
@@ -85,12 +90,32 @@ const DEMO_MODES: Record<
 };
 
 function LandingPage() {
+  const navigate = useNavigate();
   const catalog = Route.useLoaderData();
   const { settings, plans } = catalog;
 
   const [previewMode, setPreviewMode] = React.useState<IdentityMode>("anonymous");
   const [currency, setCurrency] = React.useState<SupportedCurrency>("GHS");
   const [interval, setInterval] = React.useState<BillingInterval>("monthly");
+
+  React.useEffect(() => {
+    if (!hasAuthCallbackParamsInUrl() && !extractAuthCallbackErrorFromUrl()) return;
+    void (async () => {
+      if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+        window.location.replace(`/auth?mode=reset${window.location.hash}`);
+        return;
+      }
+      await waitForPendingSupabaseUrlAuth();
+      try {
+        const viewer = await getViewerFn();
+        if (viewer) {
+          await navigate({ to: !viewer.profile.handle ? "/onboarding" : "/app/inbox" });
+        }
+      } catch {
+        // Stay on landing page if callback was not an owner auth session
+      }
+    })();
+  }, [navigate]);
 
   const activeDemo = DEMO_MODES[previewMode];
 

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { getPublicCatalogFn, getPublicSenderFn, sendRespondentMessageFn } from "@/lib/tellio-api";
+import { getPublicAppOrigin } from "@/lib/tellio-client-auth";
 import {
   pickRandomPrompt,
   type IdentityMode,
@@ -167,12 +168,9 @@ function PublicSenderPage() {
     }
   }
 
-  const privateThreadUrl =
-    typeof window !== "undefined" && receipt?.privateThreadSecret
-      ? `${window.location.origin}/t/${receipt.privateThreadSecret}`
-      : receipt?.privateThreadSecret
-        ? `/t/${receipt.privateThreadSecret}`
-        : null;
+  const privateThreadUrl = receipt?.privateThreadSecret
+    ? `${getPublicAppOrigin()}/t/${receipt.privateThreadSecret}`
+    : null;
 
   return (
     <div className="min-h-screen bg-background">

@@ -32,7 +32,7 @@ import {
   saveLinkFn,
   setLinkStatusFn,
 } from "@/lib/tellio-api";
-import { downloadTextFile } from "@/lib/tellio-client-auth";
+import { downloadTextFile, getPublicAppOrigin } from "@/lib/tellio-client-auth";
 import {
   DEFAULT_PLATFORM_PLANS,
   findEntitlementsForPlan,
@@ -165,8 +165,7 @@ function LinksStudioPage() {
 
   async function handleShowQr(linkTitle: string, linkSlug: string) {
     if (!dashboard?.viewer.profile.handle) return;
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://mitellio.com";
-    const url = `${origin}/${dashboard.viewer.profile.handle}/${linkSlug}`;
+    const url = `${getPublicAppOrigin()}/${dashboard.viewer.profile.handle}/${linkSlug}`;
     const qr = await generateQrFn({ data: { url, darkColor: "#071114" } });
     setQrModal({ title: linkTitle, url, ...qr });
   }
@@ -197,10 +196,7 @@ function LinksStudioPage() {
 
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         {dashboard.links.map((l) => {
-          const fullUrl =
-            typeof window !== "undefined"
-              ? `${window.location.origin}/${handle}/${l.slug}`
-              : `https://mitellio.com/${handle}/${l.slug}`;
+          const fullUrl = `${getPublicAppOrigin()}/${handle}/${l.slug}`;
 
           return (
             <div
