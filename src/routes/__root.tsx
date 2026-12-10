@@ -14,6 +14,7 @@ import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 import { TellioLogo } from "@/components/brand/TellioLogo";
 import { ThemeAndPwaProvider } from "@/components/pwa/ThemeAndPwaProvider";
+import { getPublicAppOrigin } from "@/lib/tellio-client-auth";
 
 function NotFoundComponent() {
   return (
@@ -90,45 +91,71 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Tellio — Your voice, your terms." },
-      {
-        name: "description",
-        content:
-          "Receive honest messages, run Q&A feeds, and collect organizational feedback on your terms — anonymous, chosen name, or real name.",
-      },
-      { name: "author", content: "Erasong Technologies" },
-      { name: "theme-color", content: "#071114" },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "Tellio" },
-      { property: "og:title", content: "Tellio — Your voice, your terms." },
-      {
-        property: "og:description",
-        content:
-          "Every voice deserves to be heard. Private threads, curated group feeds, and team feedback workspaces.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "Tellio" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
-      },
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-    ],
-  }),
+  head: () => {
+    const origin = getPublicAppOrigin();
+    const ogImageUrl = `${origin}/og-image.png`;
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+        { title: "Tellio — Your voice, your terms." },
+        {
+          name: "description",
+          content:
+            "Receive honest messages, run Q&A feeds, and collect organizational feedback on your terms — anonymous, chosen name, or real name.",
+        },
+        { name: "author", content: "Erasong Technologies" },
+        { name: "theme-color", content: "#071114" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+        { name: "apple-mobile-web-app-title", content: "Tellio" },
+        { property: "og:title", content: "Tellio — Your voice, your terms." },
+        {
+          property: "og:description",
+          content:
+            "Every voice deserves to be heard. Private threads, curated group feeds, and team feedback workspaces.",
+        },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "Tellio" },
+        { property: "og:url", content: `${origin}/` },
+        { property: "og:image", content: ogImageUrl },
+        { property: "og:image:secure_url", content: ogImageUrl },
+        { property: "og:image:type", content: "image/png" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content:
+            "Tellio — Your voice, your terms. Anonymous, Chosen Name, or Real Name two-way conversations.",
+        },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Tellio — Your voice, your terms." },
+        {
+          name: "twitter:description",
+          content:
+            "Receive honest messages, run Q&A feeds, and collect organizational feedback on your terms.",
+        },
+        { name: "twitter:image", content: ogImageUrl },
+        {
+          name: "twitter:image:alt",
+          content: "Tellio — Your voice, your terms.",
+        },
+      ],
+      links: [
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
+        },
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+        { rel: "icon", href: "/favicon.png", type: "image/png" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

@@ -4,32 +4,39 @@ import { ArrowRight, Building2, MessageSquare, ShieldCheck, Users } from "lucide
 import { SiteFooter, SiteHeader } from "@/components/layout/SiteChrome";
 import { Badge } from "@/components/ui/badge";
 import { getPublicProfileFn } from "@/lib/tellio-api";
+import { getPublicAppOrigin } from "@/lib/tellio-client-auth";
 
 export const Route = createFileRoute("/$handle/")({
   loader: async ({ params }) => {
     return getPublicProfileFn({ data: { handle: params.handle } });
   },
-  head: ({ loaderData, params }) => ({
-    meta: [
-      {
-        title: loaderData
-          ? `${loaderData.displayName} (@${loaderData.handle}) — Tellio`
-          : `@${params.handle} — Tellio`,
-      },
-      {
-        name: "description",
-        content:
-          loaderData?.bio ||
-          `Send a message to @${params.handle} on Tellio — anonymous, chosen name, or real name.`,
-      },
-      {
-        property: "og:title",
-        content: loaderData
-          ? `Message ${loaderData.displayName} on Tellio`
-          : `Message @${params.handle} on Tellio`,
-      },
-    ],
-  }),
+  head: ({ loaderData, params }) => {
+    const origin = getPublicAppOrigin();
+    const ogImageUrl = `${origin}/og-image.png`;
+    const socialTitle = loaderData
+      ? `Message ${loaderData.displayName} (@${loaderData.handle}) on Tellio`
+      : `Message @${params.handle} on Tellio`;
+    const socialDesc =
+      loaderData?.bio ||
+      `Send a message to @${params.handle} on Tellio — anonymous, chosen name, or real name.`;
+    return {
+      meta: [
+        {
+          title: loaderData
+            ? `${loaderData.displayName} (@${loaderData.handle}) — Tellio`
+            : `@${params.handle} — Tellio`,
+        },
+        { name: "description", content: socialDesc },
+        { property: "og:title", content: socialTitle },
+        { property: "og:description", content: socialDesc },
+        { property: "og:url", content: `${origin}/${params.handle}` },
+        { property: "og:image", content: ogImageUrl },
+        { name: "twitter:title", content: socialTitle },
+        { name: "twitter:description", content: socialDesc },
+        { name: "twitter:image", content: ogImageUrl },
+      ],
+    };
+  },
   component: PublicProfilePage,
 });
 

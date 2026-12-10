@@ -45,6 +45,13 @@ export const Route = createFileRoute("/$handle/$slug")({
   },
   head: ({ loaderData, params }) => {
     const sender = loaderData?.sender;
+    const origin = getPublicAppOrigin();
+    const ogImageUrl = `${origin}/og-image.png`;
+    const socialTitle = sender
+      ? `${sender.ownerDisplayName}: "${sender.link.title}"`
+      : `Message @${params.handle} on Tellio`;
+    const socialDesc =
+      sender?.link.prompt || "No account needed. Choose anonymous, a pen name, or your real name.";
     return {
       meta: [
         {
@@ -59,18 +66,13 @@ export const Route = createFileRoute("/$handle/$slug")({
             sender?.ownerBio ||
             "Send a message on your terms — anonymous, chosen name, or real name.",
         },
-        {
-          property: "og:title",
-          content: sender
-            ? `${sender.ownerDisplayName}: "${sender.link.title}"`
-            : `Send a message on Tellio`,
-        },
-        {
-          property: "og:description",
-          content:
-            sender?.link.prompt ||
-            "No account needed. Choose anonymous, a pen name, or your real name.",
-        },
+        { property: "og:title", content: socialTitle },
+        { property: "og:description", content: socialDesc },
+        { property: "og:url", content: `${origin}/${params.handle}/${params.slug}` },
+        { property: "og:image", content: ogImageUrl },
+        { name: "twitter:title", content: socialTitle },
+        { name: "twitter:description", content: socialDesc },
+        { name: "twitter:image", content: ogImageUrl },
       ],
     };
   },
